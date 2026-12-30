@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: flaming-potato
+    runtime: node
+    plan: free # switch to starter on event day (it does not go to sleep)
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: HOST_KEY
+        sync: false # set manually in the Render dashboard
