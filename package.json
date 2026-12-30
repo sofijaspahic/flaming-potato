@@ -1,7 +1,7 @@
 {
   "name": "flaming-potato",
   "version": "0.1.0",
-  "description": "Flaming Potato: a real-time multiplayer hot potato quiz about programming (laptop + phones)",
+  "description": "Flaming Potato: a real-time multiplayer hot potato quiz about JetBrains IDEs (laptop + phones)",
   "private": true,
   "type": "module",
   "engines": {

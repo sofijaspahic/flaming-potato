@@ -1,6 +1,6 @@
 # Flaming Potato
 
-A real-time multiplayer hot potato quiz about programming. A laptop shows the game on the big screen, and 2–4 players join from their phones by scanning a QR code. There is no app to install.
+A real-time multiplayer hot potato quiz about JetBrains IDEs. A laptop shows the game on the big screen, and 2–4 players join from their phones by scanning a QR code. There is no app to install.
 
 > The original version was built by a team at a hackathon. This repository is my own continuation of that project, with improvements and new features.
 
@@ -12,6 +12,12 @@ A real-time multiplayer hot potato quiz about programming. A laptop shows the ga
 4. A hidden fuse is burning the whole time. The potato gets visibly hotter, but nobody sees a timer.
 5. Whoever holds the potato when it explodes is out. Three wrong answers in a row also knock a player out.
 6. The last player standing wins and gets a prize code, shown on both the phone and the laptop.
+
+## Questions
+
+The 48 questions cover JetBrains IDEs: which IDE fits which language, shortcuts, refactoring, debugging, live templates and version control. Shortcuts refer to the default Windows keymap, marked `(Win)` in the game.
+
+This is an independent project and is not affiliated with or endorsed by JetBrains.
 
 ## Tech stack
 
@@ -28,7 +34,7 @@ Game state is kept in memory, so no database is needed.
 | `server/` | Game logic, Socket.IO server and tests |
 | `client/` | Phone screen (`/`) and laptop screen (`/host`) |
 | `shared/` | Event types used by both server and client |
-| `content/` | Quiz questions |
+| `content/` | Quiz questions, each with a link to its source |
 | `scripts/` | Bots for testing without real players |
 
 ## Getting started

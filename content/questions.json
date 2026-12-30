@@ -1,626 +1,674 @@
 [
   {
     "id": "q001",
-    "ide": "Python",
-    "text": "Šta ispisuje `print(len(\"hello\"))`?",
+    "ide": "JetBrains",
+    "text": "Which JetBrains IDE is made for Python?",
     "choices": [
-      "5",
-      "4",
-      "6",
-      "greška"
+      "CLion",
+      "PyCharm",
+      "GoLand",
+      "RubyMine"
     ],
-    "answer": 0,
-    "difficulty": 1
+    "answer": 1,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q002",
-    "ide": "Python",
-    "text": "Kojom ključnom rečju se definiše funkcija?",
+    "ide": "JetBrains",
+    "text": "Which IDE is made for Java and Kotlin?",
     "choices": [
-      "func",
-      "function",
-      "def",
-      "fn"
+      "PhpStorm",
+      "IntelliJ IDEA",
+      "DataGrip",
+      "CLion"
     ],
-    "answer": 2,
-    "difficulty": 1
+    "answer": 1,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q003",
-    "ide": "Python",
-    "text": "Koliko je `7 // 2`?",
+    "ide": "JetBrains",
+    "text": "Which IDE is made for JavaScript and TypeScript?",
     "choices": [
-      "3.5",
-      "3",
-      "4",
-      "1"
+      "CLion",
+      "RustRover",
+      "DataGrip",
+      "WebStorm"
     ],
-    "answer": 1,
-    "difficulty": 2
+    "answer": 3,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q004",
-    "ide": "Python",
-    "text": "Koji tip podataka je nepromenljiv (immutable)?",
+    "ide": "JetBrains",
+    "text": "Which IDE is made for C and C++?",
     "choices": [
-      "list",
-      "dict",
-      "set",
-      "tuple"
+      "PyCharm",
+      "CLion",
+      "GoLand",
+      "WebStorm"
     ],
-    "answer": 3,
-    "difficulty": 2
+    "answer": 1,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q005",
-    "ide": "Python",
-    "text": "Kog tipa je `[1, 2, 3]`?",
+    "ide": "JetBrains",
+    "text": "Which IDE is made for .NET developers?",
     "choices": [
-      "tuple",
-      "set",
-      "list",
-      "dict"
+      "GoLand",
+      "Rider",
+      "PyCharm",
+      "RubyMine"
     ],
-    "answer": 2,
-    "difficulty": 1
+    "answer": 1,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q006",
-    "ide": "Python",
-    "text": "Šta vraća `\"abc\"[-1]`?",
+    "ide": "JetBrains",
+    "text": "Which IDE is made for Ruby on Rails?",
     "choices": [
-      "\"c\"",
-      "\"a\"",
-      "\"b\"",
-      "greška"
+      "RubyMine",
+      "Rider",
+      "RustRover",
+      "PhpStorm"
     ],
     "answer": 0,
-    "difficulty": 2
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q007",
-    "ide": "Python",
-    "text": "Čime se u Pythonu označava blok koda?",
+    "ide": "GoLand",
+    "text": "Which language is GoLand made for?",
     "choices": [
-      "vitičastim zagradama",
-      "rečima begin/end",
-      "tačka-zarezom",
-      "uvlačenjem (indentacijom)"
+      "Go",
+      "Groovy",
+      "Dart",
+      "Swift"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 0,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q008",
-    "ide": "Python",
-    "text": "Šta znači da je Python dinamički tipiziran?",
+    "ide": "PhpStorm",
+    "text": "Which framework is PhpStorm a natural fit for?",
     "choices": [
-      "tip mora uvek da se navede",
-      "tip se određuje tokom izvršavanja",
-      "nema tipova podataka",
-      "postoje samo brojevi"
+      "Django",
+      "Laravel",
+      "Spring",
+      "Ruby on Rails"
     ],
     "answer": 1,
-    "difficulty": 2
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q009",
-    "ide": "Python",
-    "text": "Šta ispisuje `print(bool(\"\"))`?",
+    "ide": "DataGrip",
+    "text": "What is DataGrip made for?",
     "choices": [
-      "False",
-      "True",
-      "None",
-      "greška"
+      "Databases and SQL",
+      "Mobile games",
+      "Photo editing",
+      "Writing CSS"
     ],
     "answer": 0,
-    "difficulty": 2
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q010",
-    "ide": "Python",
-    "text": "Šta vraća `[1, 2, 3][1:]`?",
+    "ide": "RustRover",
+    "text": "Which language is RustRover made for?",
     "choices": [
-      "[1, 2]",
-      "[1]",
-      "[2, 3]",
-      "[2]"
+      "Ruby",
+      "R",
+      "Rust",
+      "Kotlin"
     ],
     "answer": 2,
-    "difficulty": 2
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/ides/"
   },
   {
     "id": "q011",
-    "ide": "PyCharm",
-    "text": "Koji JetBrains IDE je namenjen Pythonu?",
+    "ide": "Rider",
+    "text": "Which game engine does Rider support natively?",
     "choices": [
-      "CLion",
-      "PyCharm",
-      "Rider",
-      "GoLand"
+      "Scratch",
+      "Unity",
+      "RPG Maker",
+      "GameMaker"
     ],
     "answer": 1,
-    "difficulty": 1
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/rider/"
   },
   {
     "id": "q012",
-    "ide": "PyCharm",
-    "text": "Šta PyCharm pravi za novi projekat da bi paketi bili odvojeni od sistema?",
+    "ide": "Rider",
+    "text": "Which JetBrains tool gives Rider its C# features?",
     "choices": [
-      "CMake projekat",
-      "Maven projekat",
-      ".exe fajl",
-      "virtuelno okruženje (venv)"
+      "ReSharper",
+      "DataGrip",
+      "Toolbox App",
+      "PyCharm"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 0,
+    "difficulty": 3,
+    "source": "https://blog.jetbrains.com/dotnet/2017/08/30/getting-started-rider-unity/"
   },
   {
     "id": "q013",
-    "ide": "C",
-    "text": "Kojom funkcijom se ispisuje tekst?",
+    "ide": "JetBrains",
+    "text": "What is JetBrains Mono?",
     "choices": [
-      "print",
-      "cout",
-      "printf",
-      "echo"
+      "A debugger",
+      "A Git client",
+      "A color theme",
+      "A coding font"
     ],
-    "answer": 2,
-    "difficulty": 1
+    "answer": 3,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/lp/mono/"
   },
   {
     "id": "q014",
-    "ide": "C",
-    "text": "Kakav je C jezik po paradigmi?",
+    "ide": "JetBrains",
+    "text": "Which app installs and updates JetBrains IDEs?",
     "choices": [
-      "proceduralni",
-      "objektno orijentisan",
-      "funkcionalni",
-      "markup"
+      "Local History",
+      "Live Templates",
+      "Search Everywhere",
+      "Toolbox App"
     ],
-    "answer": 0,
-    "difficulty": 1
+    "answer": 3,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/toolbox-app/introduction.html"
   },
   {
     "id": "q015",
-    "ide": "C",
-    "text": "Koji format u `printf` ispisuje `int`?",
+    "ide": "IntelliJ IDEA",
+    "text": "What copies your IDE settings to another computer?",
     "choices": [
-      "%s",
-      "%f",
-      "%c",
-      "%d"
+      "Local History",
+      "Shelve Changes",
+      "Backup and Sync",
+      "Live Templates"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 2,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/sharing-your-ide-settings.html"
   },
   {
     "id": "q016",
-    "ide": "C",
-    "text": "Koliko je `7 / 2` ako su oba `int`?",
+    "ide": "IntelliJ IDEA",
+    "text": "What opens when you press `Shift` twice?",
     "choices": [
-      "3.5",
-      "3",
-      "4",
-      "3.0"
+      "Search Everywhere",
+      "Settings",
+      "Terminal",
+      "Debugger"
     ],
-    "answer": 1,
-    "difficulty": 2
+    "answer": 0,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q017",
-    "ide": "C",
-    "text": "Šta je pokazivač?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut shows quick-fixes?",
     "choices": [
-      "promenljiva koja čuva adresu",
-      "kopija promenljive",
-      "vrsta niza",
-      "vrsta funkcije"
+      "Alt+Enter",
+      "Ctrl+D",
+      "Alt+F7",
+      "Ctrl+E"
     ],
     "answer": 0,
-    "difficulty": 1
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q018",
-    "ide": "C",
-    "text": "Koji operator daje adresu promenljive?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut renames a symbol everywhere?",
     "choices": [
-      "*",
-      "#",
-      "&",
-      "@"
+      "Ctrl+B",
+      "Shift+F6",
+      "F8",
+      "Ctrl+Space"
     ],
-    "answer": 2,
-    "difficulty": 1
+    "answer": 1,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/refactoring-source-code.html"
   },
   {
     "id": "q019",
-    "ide": "C",
-    "text": "Kojom funkcijom se dinamički zauzima memorija?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut reformats your code?",
     "choices": [
-      "new",
-      "malloc",
-      "alloc",
-      "create"
+      "Ctrl+Alt+S",
+      "Ctrl+B",
+      "Shift+F6",
+      "Ctrl+Alt+L"
     ],
-    "answer": 1,
-    "difficulty": 2
+    "answer": 3,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q020",
-    "ide": "C",
-    "text": "Kojim znakom se završava string?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Ctrl+D` do in the editor?",
     "choices": [
-      "'\\n'",
-      "' '",
-      "EOF",
-      "'\\0'"
+      "Deletes the line",
+      "Starts the debugger",
+      "Opens the docs",
+      "Duplicates the line"
     ],
     "answer": 3,
-    "difficulty": 2
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/working-with-source-code.html"
   },
   {
     "id": "q021",
-    "ide": "C",
-    "text": "Kako se oslobađa memorija zauzeta sa `malloc`?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Ctrl+B` do?",
     "choices": [
-      "delete",
-      "automatski (garbage collector)",
-      "free()",
-      "release()"
+      "Makes text bold",
+      "Goes to declaration",
+      "Builds the project",
+      "Adds a breakpoint"
     ],
-    "answer": 2,
-    "difficulty": 2
+    "answer": 1,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q022",
-    "ide": "C",
-    "text": "Kako se zove funkcija od koje program počinje?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Alt+F7` do?",
     "choices": [
-      "main",
-      "start",
-      "init",
-      "run"
+      "Closes the project",
+      "Runs all tests",
+      "Renames a file",
+      "Finds usages"
     ],
-    "answer": 0,
-    "difficulty": 1
+    "answer": 3,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q023",
-    "ide": "CLion",
-    "text": "Koji JetBrains IDE je namenjen C-u i C++-u?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut comments out a line?",
     "choices": [
-      "PyCharm",
-      "GoLand",
-      "WebStorm",
-      "CLion"
+      "Ctrl+E",
+      "Ctrl+W",
+      "Ctrl+/",
+      "Ctrl+B"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 2,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q024",
-    "ide": "CLion",
-    "text": "Koji build sistem CLion podrazumevano koristi?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut searches text in all files?",
     "choices": [
-      "Maven",
-      "CMake",
-      "Gradle",
-      "pip"
+      "Ctrl+Shift+F",
+      "Ctrl+F",
+      "Ctrl+R",
+      "Ctrl+E"
     ],
-    "answer": 1,
-    "difficulty": 1
+    "answer": 0,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/finding-and-replacing-text-in-project.html"
   },
   {
     "id": "q025",
-    "ide": "C++",
-    "text": "Čime se ispisuje tekst na ekran?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Ctrl+E` show?",
     "choices": [
-      "std::cout",
-      "System.out",
-      "console.log",
-      "echo"
+      "Recent files",
+      "All errors",
+      "Environment variables",
+      "Open pull requests"
     ],
     "answer": 0,
-    "difficulty": 1
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q026",
-    "ide": "C++",
-    "text": "Koji princip OOP-a skriva unutrašnje podatke klase?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut opens Find Action?",
     "choices": [
-      "nasleđivanje",
-      "polimorfizam",
-      "enkapsulacija",
-      "rekurzija"
+      "Ctrl+D",
+      "Alt+F7",
+      "Ctrl+/",
+      "Ctrl+Shift+A"
     ],
-    "answer": 2,
-    "difficulty": 1
+    "answer": 3,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q027",
-    "ide": "C++",
-    "text": "Kojom ključnom rečju se pravi objekat na heap-u?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut opens code completion?",
     "choices": [
-      "alloc",
-      "new",
-      "create",
-      "make"
+      "Ctrl+W",
+      "Ctrl+Space",
+      "Alt+1",
+      "Shift+F6"
     ],
     "answer": 1,
-    "difficulty": 1
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q028",
-    "ide": "C++",
-    "text": "Koji STL kontejner je dinamički niz?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut opens Settings?",
     "choices": [
-      "std::map",
-      "std::set",
-      "std::pair",
-      "std::vector"
+      "Ctrl+Alt+S",
+      "Ctrl+S",
+      "Ctrl+Alt+L",
+      "Alt+1"
     ],
-    "answer": 3,
-    "difficulty": 2
+    "answer": 0,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q029",
-    "ide": "C++",
-    "text": "Kojim znakom počinje ime destruktora?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `F2` jump to?",
     "choices": [
-      "!",
-      "#",
-      "~",
-      "&"
+      "The first line",
+      "The next error",
+      "The last commit",
+      "The main method"
     ],
-    "answer": 2,
-    "difficulty": 2
+    "answer": 1,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q030",
-    "ide": "C++",
-    "text": "Kako klasa B nasleđuje klasu A?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Ctrl+W` do in the editor?",
     "choices": [
-      "class B : public A",
-      "class B extends A",
-      "class B inherits A",
-      "class B(A)"
+      "Closes the IDE",
+      "Wraps long lines",
+      "Extends the selection",
+      "Saves all files"
     ],
-    "answer": 0,
-    "difficulty": 2
+    "answer": 2,
+    "difficulty": 3,
+    "source": "https://www.jetbrains.com/help/idea/mastering-keyboard-shortcuts.html"
   },
   {
     "id": "q031",
-    "ide": "C++",
-    "text": "Kako se piše null pokazivač u modernom C++-u?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Alt+J` select?",
     "choices": [
-      "NULLPTR",
-      "nil",
-      "none",
-      "nullptr"
+      "The whole file",
+      "Next matching text",
+      "A Java version",
+      "The last commit"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 1,
+    "difficulty": 3,
+    "source": "https://blog.jetbrains.com/idea/2022/10/top-underrated-shortcuts/"
   },
   {
     "id": "q032",
-    "ide": "C++",
-    "text": "Šta omogućava ključna reč `virtual` kod metode?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Ctrl+Shift+V` paste from?",
     "choices": [
-      "metoda postaje konstantna",
-      "izvedena klasa može da je redefiniše",
-      "metoda postaje statička",
-      "metoda se ne može pozvati"
+      "Local History",
+      "The last commit",
+      "Clipboard history",
+      "The terminal"
     ],
-    "answer": 1,
-    "difficulty": 3
+    "answer": 2,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/reference-keymap-win-default.html"
   },
   {
     "id": "q033",
-    "ide": "C++",
-    "text": "Šta je preopterećenje (overloading) funkcije?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Ctrl+Alt+M` do to selected code?",
     "choices": [
-      "više funkcija istog imena, različitih parametara",
-      "funkcija koja poziva samu sebe",
-      "funkcija bez povratne vrednosti",
-      "funkcija sa previše koda"
+      "Minimizes it",
+      "Moves it to a new file",
+      "Extracts a method",
+      "Merges two branches"
     ],
-    "answer": 0,
-    "difficulty": 2
+    "answer": 2,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/refactoring-source-code.html"
   },
   {
     "id": "q034",
-    "ide": "C++",
-    "text": "Šta je `x` u `void f(int& x)`?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Ctrl+Alt+V` extract?",
     "choices": [
-      "kopija",
-      "niz",
-      "referenca",
-      "konstanta"
+      "A class",
+      "A ZIP file",
+      "A Git branch",
+      "A variable"
     ],
-    "answer": 2,
-    "difficulty": 2
+    "answer": 3,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/refactoring-source-code.html"
   },
   {
     "id": "q035",
-    "ide": "CLion",
-    "text": "Koji od ovih debuggera CLion koristi za C++?",
+    "ide": "IntelliJ IDEA",
+    "text": "Which refactoring is the opposite of Extract?",
     "choices": [
-      "pdb",
-      "GDB",
-      "JDB",
-      "Xdebug"
+      "Rename",
+      "Move",
+      "Copy",
+      "Inline"
     ],
-    "answer": 1,
-    "difficulty": 2
+    "answer": 3,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/refactoring-source-code.html"
   },
   {
     "id": "q036",
-    "ide": "CLion",
-    "text": "U kom fajlu je opisan CMake projekat u CLion-u?",
+    "ide": "IntelliJ IDEA",
+    "text": "What does a breakpoint do?",
     "choices": [
-      "pom.xml",
-      "package.json",
-      "requirements.txt",
-      "CMakeLists.txt"
+      "Deletes a line",
+      "Fixes a bug",
+      "Pauses the program",
+      "Splits a file"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 2,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/examining-suspended-program.html"
   },
   {
     "id": "q037",
-    "ide": "Java",
-    "text": "Kako se zove metoda od koje program počinje?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which key is Step Over in the debugger?",
     "choices": [
-      "start",
-      "run",
-      "main",
-      "init"
+      "F8",
+      "F2",
+      "F5",
+      "F6"
     ],
-    "answer": 2,
-    "difficulty": 1
+    "answer": 0,
+    "difficulty": 2,
+    "source": "https://blog.jetbrains.com/idea/2025/04/debugging-java-code-in-intellij-idea/"
   },
   {
     "id": "q038",
-    "ide": "Java",
-    "text": "Na čemu se izvršava Java bajtkod?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which key is Step Into in the debugger?",
     "choices": [
-      "JVM",
-      "CLR",
-      "direktno na procesoru",
-      "V8"
+      "F2",
+      "F5",
+      "F7",
+      "F6"
     ],
-    "answer": 0,
-    "difficulty": 1
+    "answer": 2,
+    "difficulty": 2,
+    "source": "https://blog.jetbrains.com/idea/2025/04/debugging-java-code-in-intellij-idea/"
   },
   {
     "id": "q039",
-    "ide": "Java",
-    "text": "Kojom ključnom rečju klasa nasleđuje drugu klasu?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "Which shortcut adds a breakpoint?",
     "choices": [
-      "implements",
-      "inherits",
-      ":",
-      "extends"
+      "Ctrl+B",
+      "Shift+F6",
+      "Ctrl+F8",
+      "Alt+Enter"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 2,
+    "difficulty": 3,
+    "source": "https://blog.jetbrains.com/idea/2025/04/debugging-java-code-in-intellij-idea/"
   },
   {
     "id": "q040",
-    "ide": "Java",
-    "text": "Kojom ključnom rečju klasa implementira interfejs?",
+    "ide": "IntelliJ IDEA (Win)",
+    "text": "What does `Alt+F8` do while debugging?",
     "choices": [
-      "extends",
-      "implements",
-      "uses",
-      "with"
+      "Evaluates an expression",
+      "Stops the program",
+      "Skips all tests",
+      "Clears the console"
     ],
-    "answer": 1,
-    "difficulty": 1
+    "answer": 0,
+    "difficulty": 3,
+    "source": "https://www.jetbrains.com/help/idea/examining-suspended-program.html"
   },
   {
     "id": "q041",
-    "ide": "Java",
-    "text": "Šta radi garbage collector?",
+    "ide": "IntelliJ IDEA",
+    "text": "What does `psvm` + `Tab` create in Java?",
     "choices": [
-      "automatski oslobađa memoriju koja se ne koristi",
-      "briše nepotrebne fajlove",
-      "ispravlja greške u kodu",
-      "kompajlira kod"
+      "A private variable",
+      "A new class",
+      "A for loop",
+      "The main method"
     ],
-    "answer": 0,
-    "difficulty": 1
+    "answer": 3,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/idea/using-live-templates.html"
   },
   {
     "id": "q042",
-    "ide": "Java",
-    "text": "Šta ispisuje `System.out.println(10 / 4);`?",
+    "ide": "IntelliJ IDEA",
+    "text": "What does `sout` + `Tab` create in Java?",
     "choices": [
-      "2.5",
-      "3",
-      "2",
-      "2.0"
+      "A sorted list",
+      "A try-catch block",
+      "System.out.println()",
+      "A switch statement"
     ],
     "answer": 2,
-    "difficulty": 2
+    "difficulty": 1,
+    "source": "https://blog.jetbrains.com/idea/2020/05/write-code-faster-using-live-templates/"
   },
   {
     "id": "q043",
-    "ide": "Java",
-    "text": "Kojom ključnom rečju se pravi konstanta?",
+    "ide": "IntelliJ IDEA",
+    "text": "What is `fori` + `Tab` short for in Java?",
     "choices": [
-      "const",
-      "final",
-      "static",
-      "let"
+      "An import",
+      "A format string",
+      "A for loop",
+      "A foreign key"
     ],
-    "answer": 1,
-    "difficulty": 2
+    "answer": 2,
+    "difficulty": 1,
+    "source": "https://blog.jetbrains.com/idea/2020/05/write-code-faster-using-live-templates/"
   },
   {
     "id": "q044",
-    "ide": "Java",
-    "text": "Koliko klasa jedna Java klasa može direktno da nasledi?",
+    "ide": "IntelliJ IDEA",
+    "text": "What can restore a deleted file without Git?",
     "choices": [
-      "neograničeno",
-      "najviše dve",
-      "nijednu",
-      "samo jednu"
+      "Find Usages",
+      "Live Templates",
+      "Code completion",
+      "Local History"
     ],
     "answer": 3,
-    "difficulty": 2
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/local-history.html"
   },
   {
     "id": "q045",
-    "ide": "Java",
-    "text": "Kako se dobija dužina niza `arr`?",
+    "ide": "IntelliJ IDEA",
+    "text": "What sets uncommitted changes aside for later?",
     "choices": [
-      "arr.length()",
-      "arr.size()",
-      "arr.length",
-      "len(arr)"
+      "Annotate",
+      "Shelve",
+      "Push",
+      "Clone"
     ],
-    "answer": 2,
-    "difficulty": 2
+    "answer": 1,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/idea/shelving-and-unshelving-changes.html"
   },
   {
     "id": "q046",
-    "ide": "Java",
-    "text": "Kako se porede sadržaji dva stringa `a` i `b`?",
+    "ide": "PyCharm",
+    "text": "What does Optimize Imports remove?",
     "choices": [
-      "a.equals(b)",
-      "a == b",
-      "a.same(b)",
-      "a === b"
+      "All comments",
+      "Empty files",
+      "Unused imports",
+      "Unit tests"
     ],
-    "answer": 0,
-    "difficulty": 2
+    "answer": 2,
+    "difficulty": 1,
+    "source": "https://www.jetbrains.com/help/pycharm/creating-and-optimizing-imports.html"
   },
   {
     "id": "q047",
-    "ide": "IntelliJ IDEA",
-    "text": "Koji JetBrains IDE je prvenstveno namenjen Javi?",
+    "ide": "PyCharm",
+    "text": "Which style guide does PyCharm formatting follow?",
     "choices": [
-      "PyCharm",
-      "CLion",
-      "PhpStorm",
-      "IntelliJ IDEA"
+      "PEP 8",
+      "ISO 9001",
+      "RFC 2616",
+      "ES6"
     ],
-    "answer": 3,
-    "difficulty": 1
+    "answer": 0,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/pycharm/reformat-and-rearrange-code.html"
   },
   {
     "id": "q048",
-    "ide": "IntelliJ IDEA",
-    "text": "Koje build alate IntelliJ IDEA podržava za Java projekte?",
+    "ide": "CLion",
+    "text": "Which build system comes bundled with CLion?",
     "choices": [
-      "CMake i Make",
-      "Maven i Gradle",
-      "pip i conda",
-      "npm i yarn"
+      "Maven",
+      "npm",
+      "Webpack",
+      "CMake"
     ],
-    "answer": 1,
-    "difficulty": 1
+    "answer": 3,
+    "difficulty": 2,
+    "source": "https://www.jetbrains.com/help/clion/clion-quick-start-guide.html"
   }
 ]

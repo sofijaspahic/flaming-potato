@@ -49,12 +49,13 @@ Jedini izvor istine za socket događaje i tipove. Frontend ga importuje direktno
 ## Format pitanja (content/questions.json)
 
 ```json
-{ "id": "q003", "ide": "Python", "text": "Koliko je `7 // 2`?",
-  "choices": ["3.5", "3", "4", "1"], "answer": 1, "difficulty": 2 }
+{ "id": "q048", "ide": "CLion", "text": "Which build system comes bundled with CLion?",
+  "choices": ["CMake", "Maven", "npm", "Webpack"], "answer": 0, "difficulty": 2, "source": "https://…" }
 ```
 - Tačno 4 različita odgovora, `answer` = indeks 0–3, `difficulty` 1–3, jedinstven `id`.
-- Teme: **Python, C, C++, Java** (sintaksa i teorija) + laka pitanja o njihovim IDE-ima (PyCharm, CLion, IntelliJ IDEA).
-  `ide` = jezik ili IDE; telefon ga prikazuje u naslovu kartice (`Question.kt · Python`).
+- Teme: **samo JetBrains IDE-i**, pitanja i odgovori na engleskom.
+  `ide` = IDE ili tema, prikazuje se u naslovu kartice; `(Win)` = podrazumevani Windows keymap. Ne sme da oda odgovor.
+- `source` = link ka zvaničnom izvoru za tačan odgovor (ne šalje se klijentu).
 - Pitanje mora realno da se reši za **9 s** (rok za odgovor) — kratak tekst, bez dugog koda.
 - Kod u tekstu piši između backtickova — telefon ga prikazuje kao kod (monospace, narandžasto).
 - **Odgovori se NE mešaju u igri** — prikazuju se redom iz fajla. Tačan odgovor ravnomerno raspoređuj na pozicije 0–3.
