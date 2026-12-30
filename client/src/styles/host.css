@@ -37,8 +37,10 @@ code { color: var(--orange); }
 .potato.big { width: 200px; }
 .lobby-left { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .join-qr-frame { margin-top: 16px; padding: 10px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #0005; }
-#join-qr { display: block; width: 184px; height: 184px; }
-#view-lobby .lobby-left > .kicker {
+.join-qr { display: block; width: 184px; height: 184px; }
+.join-code { margin: 4px 0 0; font: 800 88px/1.1 var(--mono); letter-spacing: .12em; text-indent: .12em; text-shadow: 0 3px 5px #16051f, 0 0 22px #000b; }
+.top-code { font: 800 18px var(--mono); letter-spacing: .1em; color: var(--orange); }
+#view-lobby .lobby-left > .kicker, .home-join > .kicker {
   padding: 8px 14px; border: 1px solid #ffffffb8; border-radius: 999px; color: #fff;
   background: #170b22c9; -webkit-text-fill-color: #fff; text-shadow: 0 2px 8px #000;
   box-shadow: 0 0 20px #ff318c55;
@@ -47,6 +49,25 @@ code { color: var(--orange); }
 .qr-instruction { margin: 8px 0 0; }
 #qr-error { margin: 0; }
 .lobby-right { width: 420px; }
+
+/* Početni ekran */
+#view-home { align-items: flex-start; gap: 40px; }
+.home-join { display: flex; flex-direction: column; align-items: center; text-align: center; width: 240px; }
+.home-lobbies { flex: 1 1 380px; max-width: 460px; }
+.home-board { flex: 1 1 380px; max-width: 520px; }
+.home-title { margin: 0 0 14px; font: 800 22px var(--mono); }
+.home-board .board { max-height: calc(100vh - 210px); }
+.lobbies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: calc(100vh - 330px); overflow-y: auto; }
+.lobbies .empty { padding: 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); color: var(--gray); font: 500 16px var(--sans); }
+.lobby-row {
+  width: 100%; min-height: 64px; display: flex; align-items: center; gap: 16px; padding: 0 18px; border-radius: 16px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); color: #fff; font: 600 16px var(--sans); text-align: left;
+}
+.lobby-row:hover, .lobby-row:focus-visible { border-color: var(--pink); outline: none; }
+.lobby-row .code-tag { font: 800 24px var(--mono); letter-spacing: .08em; }
+.lobby-row .status { margin-left: auto; color: var(--gray); }
+.lobby-row.playing .status { color: var(--orange); }
+.lobby-row.finished .status { color: var(--green); }
 
 .hplayers { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
 .hplayers li {
@@ -73,10 +94,16 @@ body[data-heat="2"] .arena .heat-glow, body[data-heat="3"] .arena .heat-glow { b
 #step-bar { width: 320px; }
 .cards { width: 380px; margin: 0; }
 
-#view-over { gap: 64px; }
-.winner { font: 800 64px/1.1 var(--mono); margin: 0 0 18px; }
-.code { font: 800 120px/1 var(--mono); letter-spacing: .1em; margin: 6px 0 12px; }
+#view-over { gap: 48px; }
+#view-over .potato.big { width: 150px; }
+.over-board { width: 440px; }
+.over-board .board { max-height: calc(100vh - 220px); }
+.winner { max-width: 520px; overflow-wrap: anywhere; font: 800 56px/1.1 var(--mono); margin: 0 0 18px; }
+.code { font: 800 96px/1 var(--mono); letter-spacing: .1em; margin: 6px 0 12px; }
 #view-over .winner, #view-over .code {
   color: #fff; background: none; -webkit-text-fill-color: #fff; -webkit-text-stroke: 1px #351943;
   text-shadow: 0 3px 5px #16051f, 0 0 22px #000b;
 }
+
+.hplayers .score { font: 700 14px var(--mono); color: var(--gray); }
+.hplayers .name + .score { margin-left: auto; }

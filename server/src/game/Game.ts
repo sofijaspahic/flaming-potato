@@ -4,6 +4,7 @@ import {
   type EliminationReason,
   type ErrorCode,
   type GamePhase,
+  type GameResult,
   type HeatLevel,
   type HolderStep,
   type PublicGameState,
@@ -45,6 +46,8 @@ export interface GameListener {
   eliminated(playerId: string, round: number, reason: EliminationReason): void;
   thrown(fromId: string, toId: string, auto: boolean): void;
   removed(playerId: string): void;
+  /** Partija je završena; prekinute partije se ne prijavljuju. */
+  finished(results: GameResult[]): void;
 }
 
 interface Player {
@@ -54,6 +57,7 @@ interface Player {
   name: string;
   alive: boolean;
   connected: boolean;
+  score: number;
 }
 
 /** Koliko dugo igrač sme da bude bez veze u lobiju pre nego što ga server izbaci (oslobađa mesto). */
@@ -148,7 +152,7 @@ export class Game {
     if (!name || name.length > GAME_RULES.MAX_NAME_LENGTH) return { ok: false, error: 'INVALID_NAME' };
     if (this.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: 'NAME_TAKEN' };
 
-    const player: Player = { id: randomUUID(), token: randomBytes(16).toString('hex'), name, alive: true, connected: true };
+    const player: Player = { id: randomUUID(), token: randomBytes(16).toString('hex'), name, alive: true, connected: true, score: 0 };
     this.players.push(player);
     this.listener.stateChanged();
     return { ok: true, playerId: player.id, token: player.token };
@@ -183,6 +187,14 @@ export class Game {
   kick(playerId: string): Result {
     if (this.phase !== 'lobby') return { ok: false, error: 'GAME_IN_PROGRESS' };
     if (!this.findPlayer(playerId)) return { ok: false, error: 'INVALID_TARGET' };
+    this.removePlayers([playerId]);
+    return { ok: true };
+  }
+
+  /** Igrač sam izlazi: pre početka ili posle kraja partije (usred igre ne može). */
+  leave(playerId: string): Result {
+    if (this.phase !== 'lobby' && this.phase !== 'finished') return { ok: false, error: 'GAME_IN_PROGRESS' };
+    if (!this.findPlayer(playerId)) return { ok: false, error: 'UNAUTHORIZED' };
     this.removePlayers([playerId]);
     return { ok: true };
   }
@@ -256,6 +268,7 @@ export class Game {
 
     const correct = choice === this.currentQuestion.answer;
     if (correct) {
+      this.addScore(playerId, GAME_RULES.POINTS_CORRECT);
       this.wrongStreak = 0;
       this.holderStep = 'throwing';
       this.currentQuestion = null;
@@ -433,7 +446,9 @@ export class Game {
     this.heat = 0;
     this.cracking = false;
     const w = this.alivePlayers()[0];
+    if (w) this.addScore(w.id, GAME_RULES.POINTS_WIN);
     this.winner = w ? { playerId: w.id, name: w.name, winCode: this.makeWinCode() } : null;
+    this.listener.finished(this.players.map((p) => ({ name: p.name, score: p.score, won: p.id === w?.id })));
   }
 
   /** Nasumično pitanje koje se još nije pojavilo u partiji; kad ponestane, kreće ispočetka. */
@@ -456,7 +471,7 @@ export class Game {
   getPublicState(): PublicGameState {
     return {
       phase: this.phase,
-      players: this.players.map(({ id, name, alive, connected }) => ({ id, name, alive, connected })),
+      players: this.players.map(({ id, name, alive, connected, score }) => ({ id, name, alive, connected, score })),
       round: this.round,
       holderId: this.holderId,
       holderStep: this.holderStep,
@@ -488,6 +503,11 @@ export class Game {
 
   private findPlayer(id: string): Player | undefined {
     return this.players.find((p) => p.id === id);
+  }
+
+  private addScore(id: string, points: number): void {
+    const p = this.findPlayer(id);
+    if (p) p.score += points;
   }
 
   private alivePlayers(): Player[] {

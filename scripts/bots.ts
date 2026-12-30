@@ -2,14 +2,15 @@
  * Botovi — lažni telefoni SAMO ZA TESTIRANJE. Nisu deo servera ni igre.
  * Povezuju se kao pravi igrači, odgovaraju (ponekad pogrešno) i bacaju krompirić.
  *
- *   npm run bots                                   # 3 bota na http://localhost:3000
- *   npm run bots -- --count 2                      # 2 bota (ti si treći sa telefona)
- *   npm run bots -- --url https://YOUR-APP.onrender.com
- *   npm run bots -- --start --key <HOST_KEY>       # botovi sami pokreću partiju
+ *   npm run bots -- --code ABCD                    # 3 bota u lobi ABCD na http://localhost:3000
+ *   npm run bots -- --code ABCD --count 2          # 2 bota (ti si treći sa telefona)
+ *   npm run bots -- --code ABCD --url https://YOUR-APP.onrender.com
+ *   npm run bots -- --start --key <HOST_KEY>       # sami prave lobi i pokreću partiju
  *   npm run bots -- --start --loop --key <HOST_KEY> # partija za partijom, bez kraja
  *
  * Opcije:
  *   --url <adresa>       server (podrazumevano http://localhost:3000)
+ *   --code <kod>         lobi u koji ulaze (obavezno, osim uz --start: tada se pravi nov lobi)
  *   --count <n>          broj botova, 1–4 (podrazumevano 3)
  *   --accuracy <0–1>     koliko često odgovaraju tačno (podrazumevano 0.7)
  *   --speed <x>          množilac brzine; 2 = duplo brže razmišljaju (podrazumevano 1)
@@ -31,6 +32,7 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 const { values: opt } = parseArgs({
   options: {
     url: { type: 'string', default: 'http://localhost:3000' },
+    code: { type: 'string', default: '' },
     count: { type: 'string', default: '3' },
     accuracy: { type: 'string', default: '0.7' },
     speed: { type: 'string', default: '1' },
@@ -52,6 +54,12 @@ if (opt.start && !opt.key) {
 const answers = new Map<string, number>(
   (JSON.parse(readFileSync('content/questions.json', 'utf8')) as { id: string; answer: number }[]).map((q) => [q.id, q.answer]),
 );
+
+if (!opt.code && !opt.start) {
+  console.error('Navedi lobi: --code <KOD> (piše na laptopu), ili --start da botovi naprave svoj');
+  process.exit(1);
+}
+let lobbyCode = opt.code!;
 
 const rand = (min: number, max: number) => (min + Math.random() * (max - min)) / SPEED;
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]!;
@@ -98,7 +106,7 @@ class Bot {
   }
 
   private async join(attempt = 0): Promise<void> {
-    const res = await this.socket.emitWithAck('player:join', { name: this.name });
+    const res = await this.socket.emitWithAck('player:join', { code: lobbyCode, name: this.name });
     if (res.ok) {
       this.id = res.playerId;
       this.token = res.token;
@@ -159,7 +167,7 @@ class Bot {
 
 // ───────────────────────── Host (opciono) ─────────────────────────
 
-function runHost(): ClientSocket {
+function runHost(onReady: () => void): ClientSocket {
   const host: ClientSocket = io(opt.url!, { auth: { role: 'host', hostKey: opt.key! } });
   let starting = false;
   let resetting = false;
@@ -172,12 +180,24 @@ function runHost(): ClientSocket {
   host.on('game:thrown', ({ fromId, toId, auto }) => {
     if (auto) log('HOST', `Istekao rok: ${names.get(fromId) ?? fromId} nije bacio na vreme → ${names.get(toId) ?? toId}`);
   });
+  // Pri svakom povezivanju: napravi lobi ako ga nema, pa ga prati.
+  host.on('connect', async () => {
+    if (!lobbyCode) {
+      const res = await host.emitWithAck('host:create');
+      if (!res.ok) return log('HOST', `lobi nije napravljen: ${res.error}`);
+      lobbyCode = res.code;
+      log('HOST', `Lobi ${lobbyCode}`);
+    }
+    const res = await host.emitWithAck('host:watch', { code: lobbyCode });
+    if (res.ok) onReady();
+    else log('HOST', `lobi ${lobbyCode}: ${res.error}`);
+  });
   host.on('game:state', async (st) => {
     for (const p of st.players) names.set(p.id, p.name);
     if (st.phase === 'lobby' && !starting && st.players.length >= COUNT) {
       starting = true;
       log('HOST', `Start (${st.players.map((p) => p.name).join(', ')})`);
-      const res = await host.emitWithAck('host:start');
+      const res = await host.emitWithAck('host:start', { code: lobbyCode });
       if (!res.ok) log('HOST', `start odbijen: ${res.error}`);
       starting = false;
     }
@@ -186,7 +206,7 @@ function runHost(): ClientSocket {
       if (opt.loop && !resetting) {
         resetting = true;
         setTimeout(async () => {
-          await host.emitWithAck('host:reset');
+          await host.emitWithAck('host:reset', { code: lobbyCode });
           resetting = false;
         }, 8000);
       }
@@ -198,8 +218,12 @@ function runHost(): ClientSocket {
 // ───────────────────────── Main ─────────────────────────
 
 log('BOTS', `${COUNT} bota → ${opt.url}  (tačnost ${ACCURACY * 100}%, brzina ×${SPEED})`);
-const bots = Array.from({ length: COUNT }, (_, i) => new Bot(`Bot ${i + 1}`));
-const host = opt.start ? runHost() : null;
+const bots: Bot[] = [];
+const startBots = () => {
+  if (bots.length === 0) for (let i = 1; i <= COUNT; i++) bots.push(new Bot(`Bot ${i}`));
+};
+const host = opt.start ? runHost(startBots) : null;
+if (!host) startBots();
 
 process.on('SIGINT', () => {
   log('BOTS', 'gasim botove');

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { GAME_RULES, type QuestionDTO } from '../../shared/events.js';
+import { GAME_RULES, type GameResult, type QuestionDTO } from '../../shared/events.js';
 import { Game, LOBBY_DISCONNECT_MS, type Clock, type GameListener, type Timings } from '../src/game/Game.js';
 import type { Question } from '../src/questions.js';
 
@@ -64,6 +64,7 @@ function setup(opts: { players?: number; questions?: number; random?: () => numb
     thrown: [] as [string, string][],
     autoThrown: [] as [string, string][],
     removed: [] as string[],
+    finished: [] as GameResult[][],
     stateChanges: 0,
   };
   const listener: GameListener = {
@@ -73,6 +74,7 @@ function setup(opts: { players?: number; questions?: number; random?: () => numb
     eliminated: (id, _round, reason) => (reason === 'boom' ? log.exploded : log.wrongOut).push(id),
     thrown: (a, b, auto) => (auto ? log.autoThrown : log.thrown).push([a, b]),
     removed: (id) => log.removed.push(id),
+    finished: (r) => log.finished.push(r),
   };
   const game = new Game({ questions, listener, clock, random: opts.random ?? (() => 0), timings: opts.timings });
   const ids: string[] = [];
@@ -598,5 +600,52 @@ describe('prekid veze i reset', () => {
 
   it('kick radi samo u lobiju', () => {
     expect(s.game.kick(s.ids[1]!)).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+  });
+});
+
+// ───────────────────────── Bodovi ─────────────────────────
+
+describe('bodovi', () => {
+  it('tačan odgovor nosi bodove, pogrešan ne', () => {
+    const { game, ids, answerCorrectly, answerWrong, state } = setup({ players: 2 });
+    game.start();
+    answerWrong();
+    expect(state().players.map((p) => p.score)).toEqual([0, 0]);
+    answerCorrectly();
+    game.throwTo(ids[0]!, ids[1]!);
+    answerCorrectly();
+    expect(state().players.map((p) => p.score)).toEqual([GAME_RULES.POINTS_CORRECT, GAME_RULES.POINTS_CORRECT]);
+  });
+
+  it('na kraju se rezultat prijavljuje jednom, sa bonusom za pobednika', () => {
+    const { game, clock, log, answerCorrectly } = setup({ players: 2, timings: NO_LIMITS });
+    game.start();
+    answerCorrectly(); // Igrac0 osvaja bodove, ali zadržava krompirić i eksplodira
+    clock.advance(FUSE);
+    expect(log.finished).toEqual([
+      [
+        { name: 'Igrac0', score: GAME_RULES.POINTS_CORRECT, won: false },
+        { name: 'Igrac1', score: GAME_RULES.POINTS_WIN, won: true },
+      ],
+    ]);
+  });
+
+  it('prekinuta partija se ne prijavljuje', () => {
+    const { game, log, answerCorrectly } = setup({ players: 2 });
+    game.start();
+    answerCorrectly();
+    game.reset();
+    expect(log.finished).toEqual([]);
+  });
+
+  it('igrač može da izađe iz lobija i posle kraja, ali ne usred partije', () => {
+    const { game, clock, ids, state } = setup({ players: 3, timings: NO_LIMITS });
+    expect(game.leave(ids[2]!)).toEqual({ ok: true });
+    game.start();
+    expect(game.leave(ids[0]!)).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+    clock.advance(FUSE);
+    expect(state().phase).toBe('finished');
+    expect(game.leave(ids[0]!)).toEqual({ ok: true });
+    expect(state().winner?.playerId).toBe(ids[1]);
   });
 });

@@ -1,12 +1,12 @@
 # Flaming Potato
 
-A real-time multiplayer hot potato quiz about JetBrains IDEs. A laptop shows the game on the big screen, and 2–4 players join from their phones by scanning a QR code. There is no app to install.
+A real-time multiplayer hot potato quiz about JetBrains IDEs. One host runs the game from a laptop, and players join from their phones by scanning a QR code and typing a lobby code. Each lobby holds 2–4 players, and many lobbies can play at the same time. There is no app to install.
 
 > The original version was built by a team at a hackathon. This repository is my own continuation of that project, with improvements and new features.
 
 ## How to play
 
-1. The host opens the game on a laptop. Players scan the QR code and enter a nickname.
+1. The host creates a lobby on the laptop for each group. Players scan the QR code, then enter the lobby code and a nickname.
 2. A random player gets the potato and has to answer a multiple-choice question.
 3. After a correct answer, they swipe the potato toward another player.
 4. A hidden fuse is burning the whole time. The potato gets visibly hotter, but nobody sees a timer.
@@ -18,6 +18,14 @@ A real-time multiplayer hot potato quiz about JetBrains IDEs. A laptop shows the
 The 48 questions cover JetBrains IDEs: which IDE fits which language, shortcuts, refactoring, debugging, live templates and version control. Shortcuts refer to the default Windows keymap, marked `(Win)` in the game.
 
 This is an independent project and is not affiliated with or endorsed by JetBrains.
+
+## Lobbies and leaderboard
+
+- The host can create up to 30 lobbies, switch between them, and start each one separately. Games in other lobbies keep running.
+- "New game" empties a lobby and keeps its code. "Close lobby" removes it.
+- A correct answer is worth 10 points, and winning a game adds 50.
+- The leaderboard adds up points from every finished game in every lobby. Players are identified by nickname, so the same nickname shares one entry.
+- The leaderboard and all lobbies are kept in memory. They are cleared when the server restarts, which includes a free Render service going to sleep.
 
 ## Tech stack
 
@@ -63,7 +71,7 @@ You need Node.js 20 or newer and npm.
    - Players: `http://localhost:5173/`
    - Host: `http://localhost:5173/host.html?key=<HOST_KEY>`
 
-To test on your own, add bots with `npm run bots`.
+To test on your own, create a lobby and add bots to it with `npm run bots -- --code ABCD`.
 
 ## Tests and build
 

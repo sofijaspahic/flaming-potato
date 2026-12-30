@@ -1,4 +1,5 @@
 /** Zajednički vizuelni delovi telefona i laptopa: krompir, avatari, eksplozija, poruke, trake. */
+import type { LeaderboardEntry } from '../../shared/events';
 import { GAME_RULES } from '../../shared/events';
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -117,6 +118,32 @@ export function avatar(name: string, size?: number): HTMLSpanElement {
   }
   el.textContent = (name.trim()[0] ?? '?').toUpperCase();
   return el;
+}
+
+// ───────────────────────── Rang-lista ─────────────────────────
+
+/** Crta rang-listu; `highlight` je nadimak koji se ističe (na telefonu: moj). */
+export function renderLeaderboard(el: HTMLElement, entries: LeaderboardEntry[], highlight = ''): void {
+  const span = (className: string, textContent: string) => Object.assign(document.createElement('span'), { className, textContent });
+  if (entries.length === 0) {
+    const li = Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No results yet. Finish a game to get on the board!' });
+    el.replaceChildren(li);
+    return;
+  }
+  el.replaceChildren(
+    ...entries.map((e, i) => {
+      const li = document.createElement('li');
+      li.classList.toggle('me', !!highlight && e.name.toLowerCase() === highlight.toLowerCase());
+      li.append(
+        span('rank', String(i + 1)),
+        avatar(e.name),
+        span('name', e.name),
+        span('wins', `${e.wins} ${e.wins === 1 ? 'win' : 'wins'}`),
+        span('points', `${e.points} pts`),
+      );
+      return li;
+    }),
+  );
 }
 
 // ───────────────────────── Tanka traka za rok ─────────────────────────

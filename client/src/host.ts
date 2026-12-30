@@ -1,17 +1,21 @@
-// Flaming Potato: ekran laptopa na štandu (/host?key=...). Pokreće i resetuje partiju i prikazuje tok igre.
+// Flaming Potato: ekran laptopa na štandu (/host?key=...). Pravi lobije, pokreće partije i prikazuje rang-listu.
+// Laptop prati jedan lobi odjednom; ostali za to vreme igraju dalje.
 import './styles/base.css';
 import './styles/host.css';
 import QRCode from 'qrcode';
-import { GAME_RULES, type PublicGameState } from '../../shared/events';
-import { connect, ServerClock } from './net';
-import { $, avatar, mountOverlays, mountPotatoes, runBar, setHeat, showBoom, toast, WRONG_ANSWERS_TEXT } from './ui';
+import { GAME_RULES, type LobbyState, type LobbySummary, type PublicPlayer } from '../../shared/events';
+import { connect, ServerClock, store } from './net';
+import { $, avatar, mountOverlays, mountPotatoes, renderLeaderboard, runBar, setHeat, showBoom, toast, WRONG_ANSWERS_TEXT } from './ui';
 
 mountPotatoes();
 mountOverlays();
 
 const hostKey = new URLSearchParams(location.search).get('key') ?? '';
 const clock = new ServerClock();
-let S: PublicGameState | null = null;
+let S: LobbyState | null = null;
+let lobbies: LobbySummary[] = [];
+/** Kod lobija koji laptop prati; null = početni ekran. Pamti se da osvežavanje stranice vrati isti lobi. */
+let current: string | null = store.get('vk.hostLobby');
 let stepKey = '';
 let qrUrl = '';
 
@@ -20,22 +24,24 @@ function renderJoinQr(): void {
   if (joinUrl === qrUrl) return;
   qrUrl = joinUrl;
 
-  void QRCode.toCanvas($<HTMLCanvasElement>('join-qr'), joinUrl, {
-    width: 184,
-    margin: 1,
-    color: { dark: '#19191C', light: '#FFFFFF' },
-  }).catch(() => {
-    $('qr-error').textContent = 'Could not create the QR code. Open the address above on your phone.';
+  document.querySelectorAll<HTMLCanvasElement>('.join-qr').forEach((canvas) => {
+    QRCode.toCanvas(canvas, joinUrl, { width: 184, margin: 1, color: { dark: '#19191C', light: '#FFFFFF' } }).catch(() => {
+      $('qr-error').textContent = `Could not create the QR code. Open ${joinUrl} on your phone.`;
+    });
   });
 }
 
-function show(view: 'key' | 'lobby' | 'game' | 'over'): void {
+function show(view: 'key' | 'home' | 'lobby' | 'game' | 'over'): void {
+  const inLobby = view !== 'key' && view !== 'home';
+  for (const id of ['btn-home', 'btn-reset', 'btn-close']) $(id).hidden = !inLobby;
+  $('lobby-code').textContent = inLobby && current ? `LOBBY ${current}` : '';
+  if (!inLobby) $('round').textContent = '';
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
 }
 
 const nameOf = (id: string | null) => S?.players.find((p) => p.id === id)?.name ?? '?';
 
-function playerRow(p: PublicGameState['players'][number], withKick: boolean): HTMLLIElement {
+function playerRow(p: PublicPlayer, withKick: boolean): HTMLLIElement {
   const li = document.createElement('li');
   li.append(avatar(p.name), Object.assign(document.createElement('span'), { className: 'name', textContent: p.name }));
   if (!p.connected) li.classList.add('away');
@@ -46,15 +52,63 @@ function playerRow(p: PublicGameState['players'][number], withKick: boolean): HT
   } else if (!p.alive) {
     li.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: 'burned' }));
   }
+  if (S && S.phase !== 'lobby') {
+    li.append(Object.assign(document.createElement('span'), { className: 'score', textContent: `${p.score} pts` }));
+  }
   if (withKick) {
     const b = Object.assign(document.createElement('button'), { className: 'kick', type: 'button', textContent: 'Remove' });
     b.onclick = async () => {
-      const res = await socket.emitWithAck('host:kick', { playerId: p.id });
+      const res = await socket.emitWithAck('host:kick', { code: current ?? '', playerId: p.id });
       if (!res.ok) toast(`Could not remove: ${res.error}`);
     };
     li.append(b);
   }
   return li;
+}
+
+const STATUS: Record<LobbySummary['phase'], string> = { lobby: 'waiting', playing: 'playing', exploded: 'playing', finished: 'finished' };
+
+function renderHome(): void {
+  renderJoinQr();
+  setHeat(0, false);
+  const list = $('lobbies');
+  if (lobbies.length === 0) {
+    list.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No lobbies yet. Create one for each group of players.' }));
+  } else {
+    list.replaceChildren(
+      ...lobbies.map((l) => {
+        const status = STATUS[l.phase];
+        const row = Object.assign(document.createElement('button'), { type: 'button', className: `lobby-row ${status}` });
+        const text = l.winner ? `won by ${l.winner}` : `${status} · ${l.players}/${GAME_RULES.MAX_PLAYERS}`;
+        row.append(
+          Object.assign(document.createElement('span'), { className: 'code-tag', textContent: l.code }),
+          Object.assign(document.createElement('span'), { className: 'status', textContent: text }),
+        );
+        row.onclick = () => void watch(l.code);
+        const li = document.createElement('li');
+        li.append(row);
+        return li;
+      }),
+    );
+  }
+  show('home');
+}
+
+function goHome(): void {
+  current = null;
+  S = null;
+  store.remove('vk.hostLobby');
+  renderHome();
+}
+
+async function watch(code: string): Promise<void> {
+  current = code;
+  S = null;
+  stepKey = '';
+  store.set('vk.hostLobby', code);
+  $('start-error').textContent = '';
+  const res = await socket.emitWithAck('host:watch', { code });
+  if (!res.ok && current === code) goHome(); // lobi je u međuvremenu zatvoren
 }
 
 function render(): void {
@@ -64,6 +118,7 @@ function render(): void {
 
   if (S.phase === 'lobby') {
     renderJoinQr();
+    $('join-code').textContent = S.code;
     $('lobby-count').textContent = `${S.players.length}/${GAME_RULES.MAX_PLAYERS}`;
     const list = $('lobby-list');
     list.innerHTML = '';
@@ -79,7 +134,8 @@ function render(): void {
     $('winner-name').textContent = S.winner.name;
     $('winner-code').textContent = S.winner.winCode;
     // pusti da se eksplozija odigra
-    setTimeout(() => S?.phase === 'finished' && show('over'), 1600);
+    const { code } = S;
+    setTimeout(() => S?.phase === 'finished' && S.code === code && show('over'), 1600);
     return;
   }
 
@@ -117,6 +173,9 @@ const socket = connect({ role: 'host', hostKey });
 socket.on('connect', () => {
   $('conn').textContent = 'live';
   $('conn').classList.add('on');
+  // I posle prekida veze: server ne pamti koji lobi je laptop pratio.
+  if (current) void watch(current);
+  else renderHome();
 });
 socket.on('disconnect', () => {
   $('conn').textContent = 'reconnecting…';
@@ -133,7 +192,19 @@ socket.on('connect_error', (e) => {
   }
 });
 
+socket.on('host:lobbies', (list) => {
+  lobbies = list;
+  if (!current) renderHome();
+  else if (!list.some((l) => l.code === current)) goHome();
+});
+
+socket.on('leaderboard', (entries) => {
+  renderLeaderboard($('board'), entries);
+  renderLeaderboard($('over-board'), entries.slice(0, 8));
+});
+
 socket.on('game:state', (state) => {
+  if (state.code !== current) return; // zakasnelo stanje prethodnog lobija
   S = state;
   clock.sync(state.serverNow);
   render();
@@ -149,7 +220,7 @@ socket.on('game:thrown', ({ fromId, toId, auto }) => {
 
 $('btn-start').addEventListener('click', async () => {
   $('start-error').textContent = '';
-  const res = await socket.emitWithAck('host:start');
+  const res = await socket.emitWithAck('host:start', { code: current ?? '' });
   if (!res.ok) {
     $('start-error').textContent =
       res.error === 'NOT_ENOUGH_PLAYERS' ? `Need at least ${GAME_RULES.MIN_PLAYERS} connected players.` : `Could not start: ${res.error}`;
@@ -159,6 +230,24 @@ $('btn-start').addEventListener('click', async () => {
 $('btn-reset').addEventListener('click', async () => {
   if (S && S.phase !== 'lobby' && S.phase !== 'finished' && !confirm('Stop this game and start a new one?')) return;
   if (S?.phase === 'lobby' && S.players.length > 0 && !confirm('Remove all players from the lobby?')) return;
-  const res = await socket.emitWithAck('host:reset');
+  const res = await socket.emitWithAck('host:reset', { code: current ?? '' });
   if (!res.ok) toast(`Could not reset: ${res.error}`);
+});
+
+$('btn-create').addEventListener('click', async () => {
+  $('create-error').textContent = '';
+  const res = await socket.emitWithAck('host:create');
+  if (res.ok) await watch(res.code);
+  else {
+    $('create-error').textContent =
+      res.error === 'LOBBY_LIMIT' ? `The limit is ${GAME_RULES.MAX_LOBBIES} lobbies. Close one first.` : `Could not create a lobby: ${res.error}`;
+  }
+});
+
+$('btn-home').addEventListener('click', goHome);
+
+$('btn-close').addEventListener('click', async () => {
+  if (S && S.players.length > 0 && S.phase !== 'finished' && !confirm('Close this lobby and remove its players?')) return;
+  const res = await socket.emitWithAck('host:close', { code: current ?? '' });
+  if (!res.ok) toast(`Could not close: ${res.error}`);
 });

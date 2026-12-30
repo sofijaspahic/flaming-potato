@@ -2,9 +2,9 @@
 // Sva logika je na serveru: telefon prikazuje game:state i šalje odgovor/bacanje.
 import './styles/base.css';
 import './styles/phone.css';
-import { GAME_RULES, type Ack, type ErrorCode, type PublicGameState, type PublicPlayer, type QuestionDTO } from '../../shared/events';
+import { GAME_RULES, type Ack, type ErrorCode, type LeaderboardEntry, type LobbyState, type PublicPlayer, type QuestionDTO } from '../../shared/events';
 import { connect, ServerClock, store } from './net';
-import { $, avatar, freezeBar, mountOverlays, mountPotatoes, runBar, setHeat, showBoom, toast, vibrate, WRONG_ANSWERS_TEXT, WRONG_ANSWERS_TITLE } from './ui';
+import { $, avatar, freezeBar, mountOverlays, mountPotatoes, renderLeaderboard, runBar, setHeat, showBoom, toast, vibrate, WRONG_ANSWERS_TEXT, WRONG_ANSWERS_TITLE } from './ui';
 
 const W = 844;
 const H = 390;
@@ -17,7 +17,12 @@ mountOverlays();
 
 // ───────────────────────── Stanje telefona ─────────────────────────
 
-let S: PublicGameState | null = null;
+let S: LobbyState | null = null;
+let leaderboard: LeaderboardEntry[] = [];
+/** Rang-lista je otvorena preko prijave ili kraja partije. */
+let boardOpen = false;
+/** Igrač je sam kliknuo na izlazak — player:removed tada nije iznenađenje. */
+let leaving = false;
 let myId: string | null = store.get(K_ID);
 const clock = new ServerClock();
 
@@ -99,14 +104,13 @@ function render(): void {
 }
 
 function renderJoin(): void {
-  const inProgress = !!S && S.phase !== 'lobby';
-  const full = !!S && S.phase === 'lobby' && S.players.length >= GAME_RULES.MAX_PLAYERS;
-  $('join-note').textContent = inProgress
-    ? 'A game is in progress. You can join the next one!'
-    : full
-      ? 'The game is full (4 players). Wait for the next one!'
-      : '';
+  if (boardOpen) return renderBoard();
   show('join');
+}
+
+function renderBoard(): void {
+  renderLeaderboard($('board'), leaderboard, store.get(K_NAME) ?? '');
+  show('board');
 }
 
 function renderPlayerList(el: HTMLElement): void {
@@ -134,7 +138,7 @@ function renderPlayerList(el: HTMLElement): void {
 }
 
 function renderLobby(): void {
-  $('lobby-count').textContent = `PLAYERS ${S?.players.length ?? 0}/${GAME_RULES.MAX_PLAYERS}`;
+  $('lobby-count').textContent = `LOBBY ${S?.code ?? ''}  ·  PLAYERS ${S?.players.length ?? 0}/${GAME_RULES.MAX_PLAYERS}`;
   renderPlayerList($('lobby-list'));
   show('lobby');
 }
@@ -519,12 +523,13 @@ function makeConfetti(): void {
 }
 
 function renderOver(): void {
+  if (boardOpen) return renderBoard();
   const w = S?.winner;
   const iWon = !!w && w.playerId === myId;
   $('over-kicker').textContent = iWon ? 'WINNER' : 'GAME OVER';
   $('over-title').textContent = iWon ? 'You won!' : `Winner: ${w?.name ?? '?'}`;
   $('over-title').classList.toggle('small', !iWon);
-  $('over-sub').textContent = iWon ? 'Show this code at the booth to claim your prize' : 'Thanks for playing!';
+  $('over-sub').textContent = `You scored ${me()?.score ?? 0} points. ${iWon ? 'Show this code to claim your prize.' : 'Thanks for playing!'}`;
   $('prize-code').textContent = iWon ? w.winCode : '';
   $('prize-ticket').classList.toggle('hidden', !iWon);
   makeConfetti();
@@ -548,13 +553,20 @@ socket.on('connect_error', () => {
   $('conn').classList.remove('on');
 });
 
+socket.on('leaderboard', (entries) => {
+  leaderboard = entries;
+  if (boardOpen) render();
+});
+
 socket.on('game:state', (state) => {
   const prev = S;
   S = state;
   clock.sync(state.serverNow);
   setHeat(state.heat, state.cracking);
 
-  // Token više ne važi (server restartovan, nova partija): nazad na prijavu.
+  // Partija je počela: rang-lista ne sme da zakloni igru.
+  if (state.phase !== 'finished') boardOpen = false;
+  // Nisam više u ovom lobiju: nazad na prijavu.
   if (myId && !state.players.some((p) => p.id === myId)) forgetMe();
 
   const holding = state.phase === 'playing' && state.holderId === myId;
@@ -614,7 +626,11 @@ socket.on('game:eliminated', ({ playerId, reason }) => {
 
 socket.on('player:removed', () => {
   forgetMe();
-  $('join-error').textContent = 'The host started a new game. Join again!';
+  S = null;
+  boardOpen = false;
+  setHeat(0, false);
+  $('join-error').textContent = leaving ? '' : 'You are no longer in the lobby. Enter a code to join again.';
+  leaving = false;
   render();
 });
 
@@ -627,14 +643,17 @@ function forgetMe(): void {
 // ───────────────────────── Prijava ─────────────────────────
 
 const JOIN_ERRORS: Partial<Record<ErrorCode, string>> = {
-  GAME_FULL: 'The game is full (4 players). Wait for the next one!',
-  GAME_IN_PROGRESS: 'A game is already running. Wait for the next one!',
+  LOBBY_NOT_FOUND: 'No lobby with that code. Check the big screen.',
+  GAME_FULL: `This lobby is full (${GAME_RULES.MAX_PLAYERS} players). Ask the host for another code.`,
+  GAME_IN_PROGRESS: 'This lobby is already playing. Ask the host for another code.',
   INVALID_NAME: `Pick a name with 1–${GAME_RULES.MAX_NAME_LENGTH} characters.`,
   NAME_TAKEN: 'That name is taken, pick another one.',
 };
 
 const nameInput = $<HTMLInputElement>('name');
 nameInput.value = store.get(K_NAME) ?? '';
+const codeInput = $<HTMLInputElement>('code');
+codeInput.maxLength = GAME_RULES.LOBBY_CODE_LENGTH;
 $('join-form').addEventListener('submit', (e) => {
   e.preventDefault();
   void join();
@@ -642,7 +661,8 @@ $('join-form').addEventListener('submit', (e) => {
 
 async function join(): Promise<void> {
   const name = nameInput.value.trim();
-  if (!name) return;
+  const code = codeInput.value.trim();
+  if (!name || !code) return;
   store.set(K_NAME, name);
   $('join-error').textContent = '';
   if (!socket.connected) {
@@ -652,7 +672,7 @@ async function join(): Promise<void> {
   const btn = $<HTMLButtonElement>('join-btn');
   btn.disabled = true;
   try {
-    const res: Ack<{ playerId: string; token: string }> = await socket.timeout(8000).emitWithAck('player:join', { name });
+    const res: Ack<{ playerId: string; token: string }> = await socket.timeout(8000).emitWithAck('player:join', { code, name });
     if (res.ok) {
       myId = res.playerId;
       store.set(K_ID, res.playerId);
@@ -667,5 +687,23 @@ async function join(): Promise<void> {
     btn.disabled = false;
   }
 }
+
+async function leave(): Promise<void> {
+  leaving = true;
+  const res = await socket.emitWithAck('player:leave');
+  if (res.ok) return; // ostalo radi player:removed
+  leaving = false;
+  toast('You cannot leave during a game.');
+}
+
+function toggleBoard(open: boolean): void {
+  boardOpen = open;
+  render();
+}
+$('join-board').addEventListener('click', () => toggleBoard(true));
+$('over-board').addEventListener('click', () => toggleBoard(true));
+$('board-back').addEventListener('click', () => toggleBoard(false));
+$('lobby-leave').addEventListener('click', () => void leave());
+$('over-leave').addEventListener('click', () => void leave());
 
 render();

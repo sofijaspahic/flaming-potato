@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { io as connectClient, type Socket } from 'socket.io-client';
-import type { ClientToServerEvents, HandshakeAuth, PublicGameState, QuestionDTO, ServerToClientEvents } from '../../shared/events.js';
+import type { ClientToServerEvents, HandshakeAuth, QuestionDTO, ServerToClientEvents } from '../../shared/events.js';
 import { createGameServer, type GameServer } from '../src/app.js';
 import type { Question } from '../src/questions.js';
 
@@ -27,11 +27,14 @@ const answerOf = (id: string) => questions.find((q) => q.id === id)!.answer;
 
 let server: GameServer;
 let url: string;
+/** Kod lobija koji svaki test dobija unapred. */
+let code: string;
 let clients: Client[] = [];
 
 beforeEach(async () => {
   // random = 0 → krompirić na početku runde uvek dobija prvog prijavljenog igrača.
   server = createGameServer({ hostKey: HOST_KEY, questions, gameOptions: { random: () => 0, lobbyDisconnectMs: LOBBY_MS } });
+  code = server.createLobby().code;
   await new Promise<void>((r) => server.httpServer.listen(0, r));
   url = `http://localhost:${(server.httpServer.address() as AddressInfo).port}`;
 });
@@ -39,7 +42,7 @@ beforeEach(async () => {
 afterEach(async () => {
   clients.forEach((c) => c.close());
   clients = [];
-  server.game.dispose();
+  server.dispose();
   await new Promise<void>((r) => server.io.close(() => r()));
 });
 
@@ -67,24 +70,28 @@ function waitFor<E extends keyof ServerToClientEvents>(
   });
 }
 
-/** Povezuje klijenta i čeka prvo stanje (server ga šalje odmah po povezivanju). */
-async function connect(auth: HandshakeAuth): Promise<{ c: Client; state: PublicGameState }> {
+const game = () => server.lobbies.get(code)!.game;
+
+/** Povezuje klijenta i čeka rang-listu (server je šalje poslednju pri povezivanju). */
+async function connect(auth: HandshakeAuth): Promise<Client> {
   const c: Client = connectClient(url, { auth, transports: ['websocket'], forceNew: true, reconnection: false });
   clients.push(c);
-  const state = await waitFor(c, 'game:state');
-  return { c, state };
+  await waitFor(c, 'leaderboard');
+  return c;
 }
 
 async function host() {
-  return (await connect({ role: 'host', hostKey: HOST_KEY })).c;
+  const c = await connect({ role: 'host', hostKey: HOST_KEY });
+  await c.emitWithAck('host:watch', { code });
+  return c;
 }
 
 /** Telefon koji se poveže i prijavi; pamti sva pitanja koja dobije. */
-async function player(name: string) {
-  const { c } = await connect({ role: 'player' });
+async function player(name: string, lobby = code) {
+  const c = await connect({ role: 'player' });
   const qs: QuestionDTO[] = [];
   c.on('player:question', (q) => qs.push(q));
-  const res = await c.emitWithAck('player:join', { name });
+  const res = await c.emitWithAck('player:join', { code: lobby, name });
   if (!res.ok) throw new Error(res.error);
   return { c, id: res.playerId, token: res.token, qs };
 }
@@ -125,22 +132,24 @@ describe('host autentikacija', () => {
   });
 
   it('prima tačan ključ i šalje stanje lobija', async () => {
-    const { state } = await connect({ role: 'host', hostKey: HOST_KEY });
-    expect(state.phase).toBe('lobby');
+    const c = await connect({ role: 'host', hostKey: HOST_KEY });
+    const state = waitFor(c, 'game:state');
+    expect(await c.emitWithAck('host:watch', { code })).toEqual({ ok: true });
+    expect(await state).toMatchObject({ code, phase: 'lobby' });
   });
 
   it('telefon ne može da koristi host komande', async () => {
     const p = await player('Ana');
     await player('Boki');
-    await expect(p.c.timeout(300).emitWithAck('host:start')).rejects.toThrow();
-    expect(server.game.getPublicState().phase).toBe('lobby');
+    await expect(p.c.timeout(300).emitWithAck('host:start', { code })).rejects.toThrow();
+    expect(game().getPublicState().phase).toBe('lobby');
   });
 
   it('klijent bez auth podataka se tretira kao telefon', async () => {
     const c = connectClient(url, { transports: ['websocket'], forceNew: true, reconnection: false }) as Client;
     clients.push(c);
-    await waitFor(c, 'game:state');
-    expect((await c.emitWithAck('player:join', { name: 'Bez auth' })).ok).toBe(true);
+    await waitFor(c, 'leaderboard');
+    expect((await c.emitWithAck('player:join', { code, name: 'Bez auth' })).ok).toBe(true);
   });
 });
 
@@ -157,7 +166,7 @@ describe('lobi', () => {
 
   it('isti telefon ne može da se prijavi dvaput', async () => {
     const p = await player('Ana');
-    expect(await p.c.emitWithAck('player:join', { name: 'Ana 2' })).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
+    expect(await p.c.emitWithAck('player:join', { code, name: 'Ana 2' })).toEqual({ ok: false, error: 'GAME_IN_PROGRESS' });
   });
 
   it('igrač koji ode iz lobija gubi mesto i dobija player:removed... ako se vrati, to je novi telefon', async () => {
@@ -167,7 +176,7 @@ describe('lobi', () => {
     p.c.close();
     await gone;
     // Stari token više ne važi.
-    const { c } = await connect({ role: 'player', token: p.token });
+    const c = await connect({ role: 'player', token: p.token });
     expect(await c.emitWithAck('player:answer', { questionId: 'q0', choice: 0 })).toEqual({ ok: false, error: 'UNAUTHORIZED' });
   });
 });
@@ -180,7 +189,7 @@ describe('igra', () => {
     const a = await player('Ana');
     const b = await player('Boki');
     const q = waitFor(a.c, 'player:question');
-    expect(await h.emitWithAck('host:start')).toEqual({ ok: true });
+    expect(await h.emitWithAck('host:start', { code })).toEqual({ ok: true });
     const question = await q;
     expect(question).not.toHaveProperty('answer');
     await sleep(100);
@@ -192,7 +201,7 @@ describe('igra', () => {
     const a = await player('Ana');
     const b = await player('Boki');
     const firstQ = waitFor(a.c, 'player:question');
-    await h.emitWithAck('host:start');
+    await h.emitWithAck('host:start', { code });
     const q1 = await firstQ;
 
     const q2p = waitFor(a.c, 'player:question');
@@ -235,14 +244,16 @@ describe('igra', () => {
       const h = mk({ role: 'host', hostKey: HOST_KEY });
       const a = mk({ role: 'player' });
       const b = mk({ role: 'player' });
-      await waitFor(h, 'game:state');
-      expect((await a.emitWithAck('player:join', { name: 'Ana' })).ok).toBe(true);
-      const bj = await b.emitWithAck('player:join', { name: 'Boki' });
+      const code = fast.createLobby().code; // namerno zaklanja spoljni kod: ovo je drugi server
+      await waitFor(h, 'leaderboard');
+      await h.emitWithAck('host:watch', { code });
+      expect((await a.emitWithAck('player:join', { code, name: 'Ana' })).ok).toBe(true);
+      const bj = await b.emitWithAck('player:join', { code, name: 'Boki' });
       if (!bj.ok) throw new Error(bj.error);
 
       const q1p = waitFor(a, 'player:question');
       const missed = waitFor(a, 'player:missed');
-      await h.emitWithAck('host:start');
+      await h.emitWithAck('host:start', { code });
       const q1 = await q1p;
       const q2p = waitFor(a, 'player:question', (q) => q.id !== q1.id);
       expect(await missed).toEqual({ reason: 'timeout', wrongStreak: 1 });
@@ -252,7 +263,7 @@ describe('igra', () => {
       expect(await a.emitWithAck('player:answer', { questionId: q2.id, choice: answerOf(q2.id) })).toEqual({ ok: true, correct: true });
       expect(await auto).toMatchObject({ toId: bj.playerId, auto: true });
     } finally {
-      fast.game.dispose();
+      fast.dispose();
       await new Promise<void>((r) => fast.io.close(() => r()));
     }
   });
@@ -261,7 +272,7 @@ describe('igra', () => {
     const h = await host();
     const a = await player('Ana');
     const b = await player('Boki');
-    await h.emitWithAck('host:start');
+    await h.emitWithAck('host:start', { code });
     expect(await b.c.emitWithAck('player:throw', { targetId: a.id })).toEqual({ ok: false, error: 'NOT_YOUR_TURN' });
     expect(await a.c.emitWithAck('player:throw', { targetId: b.id })).toEqual({ ok: false, error: 'WRONG_STEP' });
   });
@@ -283,7 +294,7 @@ describe('prekid veze', () => {
     const a = await player('Ana');
     await player('Boki');
     const firstQ = waitFor(a.c, 'player:question');
-    await h.emitWithAck('host:start');
+    await h.emitWithAck('host:start', { code });
     const q = await firstQ;
 
     const away = waitFor(h, 'game:state', (s) => s.players.find((p) => p.id === a.id)?.connected === false);
@@ -305,17 +316,17 @@ describe('prekid veze', () => {
 
   it('dva taba istog igrača: zatvaranje jednog ne znači prekid veze', async () => {
     const a = await player('Ana');
-    const { c: tab2 } = await connect({ role: 'player', token: a.token });
+    const tab2 = await connect({ role: 'player', token: a.token });
     a.c.close();
     await sleep(150);
-    expect(server.game.getPublicState().players[0]!.connected).toBe(true);
+    expect(game().getPublicState().players[0]!.connected).toBe(true);
     tab2.close();
     await sleep(150);
-    expect(server.game.getPublicState().players[0]!.connected).toBe(false);
+    expect(game().getPublicState().players[0]!.connected).toBe(false);
   });
 
   it('nevažeći token → telefon je nov i mora da se prijavi', async () => {
-    const { c } = await connect({ role: 'player', token: 'ne-postoji' });
+    const c = await connect({ role: 'player', token: 'ne-postoji' });
     expect(await c.emitWithAck('player:throw', { targetId: 'x' })).toEqual({ ok: false, error: 'UNAUTHORIZED' });
   });
 });
@@ -327,13 +338,104 @@ describe('reset', () => {
     const h = await host();
     const a = await player('Ana');
     const b = await player('Boki');
-    await h.emitWithAck('host:start');
+    await h.emitWithAck('host:start', { code });
     const removedA = waitFor(a.c, 'player:removed');
     const removedB = waitFor(b.c, 'player:removed');
-    expect(await h.emitWithAck('host:reset')).toEqual({ ok: true });
+    expect(await h.emitWithAck('host:reset', { code })).toEqual({ ok: true });
     await Promise.all([removedA, removedB]);
-    expect(server.game.playerIdForToken(a.token)).toBeNull();
+    expect(game().playerIdForToken(a.token)).toBeNull();
     // Isti socket može odmah da se prijavi u novu partiju.
-    expect((await a.c.emitWithAck('player:join', { name: 'Ana' })).ok).toBe(true);
+    expect((await a.c.emitWithAck('player:join', { code, name: 'Ana' })).ok).toBe(true);
+  });
+});
+
+// ───────────────────────── Više lobija i rang-lista ─────────────────────────
+
+describe('više lobija', () => {
+  it('host pravi lobi; kod radi i malim slovima, a nepostojeći kod se odbija', async () => {
+    const h = await host();
+    const res = await h.emitWithAck('host:create');
+    if (!res.ok) throw new Error(res.error);
+    expect(res.code).toMatch(/^[A-Z2-9]{4}$/);
+    await player('Ana', ` ${res.code.toLowerCase()} `);
+    expect(server.lobbies.get(res.code)!.game.getPublicState().players).toHaveLength(1);
+    // 0 i 1 nikad nisu u kodu
+    const c = await connect({ role: 'player' });
+    expect(await c.emitWithAck('player:join', { code: '0011', name: 'X' })).toEqual({ ok: false, error: 'LOBBY_NOT_FOUND' });
+  });
+
+  it('dva lobija igraju istovremeno i ne vide događaje jedan drugog', async () => {
+    const h = await host();
+    const other = server.createLobby().code;
+    const [a, b] = [await player('Ana'), await player('Boki')];
+    // Ista imena su dozvoljena u različitim lobijima, a ukupno može više od 4 igrača.
+    const others = await Promise.all(['Ana', 'Boki', 'Ceca', 'Deki'].map((n) => player(n, other)));
+    const leaked: string[] = [];
+    others.forEach((p) => p.c.on('game:state', (s) => s.code !== other && leaked.push(s.code)));
+    h.on('game:state', (s) => s.code !== code && leaked.push(s.code));
+
+    await h.emitWithAck('host:start', { code });
+    expect(server.lobbies.get(other)!.game.getPublicState().phase).toBe('lobby');
+    await h.emitWithAck('host:start', { code: other });
+    await sleep(150);
+    expect(a.qs).toHaveLength(1);
+    expect(b.qs).toHaveLength(0);
+    expect(others.reduce((n, p) => n + p.qs.length, 0)).toBe(1);
+    expect(leaked).toEqual([]);
+  });
+
+  it('laptop prati samo izabrani lobi, ali vidi spisak svih', async () => {
+    const h = await host();
+    const other = server.createLobby().code;
+    await h.emitWithAck('host:watch', { code: other });
+    const codes: string[] = [];
+    h.on('game:state', (s) => codes.push(s.code));
+    const list = waitFor(h, 'host:lobbies', (l) => l.some((x) => x.code === code && x.players === 1));
+    await player('Ana');
+    await list;
+    await sleep(50);
+    expect(codes).not.toContain(code);
+  });
+
+  it('zatvaranje lobija izbacuje igrače i kod prestaje da važi', async () => {
+    const h = await host();
+    const a = await player('Ana');
+    const removed = waitFor(a.c, 'player:removed');
+    expect(await h.emitWithAck('host:close', { code })).toEqual({ ok: true });
+    await removed;
+    expect(await a.c.emitWithAck('player:join', { code, name: 'Ana' })).toEqual({ ok: false, error: 'LOBBY_NOT_FOUND' });
+    expect(await h.emitWithAck('host:start', { code })).toEqual({ ok: false, error: 'LOBBY_NOT_FOUND' });
+  });
+
+  it('igrač izađe i uđe u drugi lobi', async () => {
+    const a = await player('Ana');
+    const other = server.createLobby().code;
+    expect(await a.c.emitWithAck('player:leave')).toEqual({ ok: true });
+    expect((await a.c.emitWithAck('player:join', { code: other, name: 'Ana' })).ok).toBe(true);
+    expect(game().getPublicState().players).toHaveLength(0);
+  });
+
+  it('nevažeći token javlja telefonu da više nije u lobiju', async () => {
+    const c = connectClient(url, { auth: { role: 'player', token: 'star' }, transports: ['websocket'], forceNew: true, reconnection: false }) as Client;
+    clients.push(c);
+    await waitFor(c, 'player:removed');
+  });
+
+  it('posle kraja partije rang-lista stiže svima, i onima van lobija', async () => {
+    const h = await host();
+    const visitor = await connect({ role: 'player' });
+    const a = await player('Ana');
+    await player('Boki');
+    const lb = waitFor(visitor, 'leaderboard');
+    await h.emitWithAck('host:start', { code });
+    for (let i = 0; i < 3; i++) {
+      const q = a.qs.at(-1)!;
+      await a.c.emitWithAck('player:answer', { questionId: q.id, choice: (answerOf(q.id) + 1) % 4 });
+      await sleep(30);
+    }
+    expect(await lb).toEqual([
+      { name: 'Boki', points: 50, wins: 1, games: 1 },
+      { name: 'Ana', points: 0, wins: 0, games: 1 },
+    ]);
   });
 });

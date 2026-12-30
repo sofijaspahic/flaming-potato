@@ -12,10 +12,13 @@
 <body data-heat="0">
   <header class="top">
     <h1 class="grad-text">Flaming Potato</h1>
+    <span id="lobby-code" class="top-code"></span>
     <span id="round" class="label"></span>
     <span class="spacer"></span>
     <span id="conn" class="conn">connecting…</span>
+    <button id="btn-home" class="btn ghost" type="button">All lobbies</button>
     <button id="btn-reset" class="btn ghost" type="button">New game</button>
+    <button id="btn-close" class="btn ghost" type="button">Close lobby</button>
   </header>
 
   <!-- Ključ nedostaje ili je pogrešan -->
@@ -25,17 +28,36 @@
     <p class="sub" id="key-msg">The host key is missing.</p>
   </section>
 
+  <!-- Početni ekran: QR, svi lobiji i rang-lista -->
+  <section id="view-home" class="view">
+    <div class="home-join">
+      <p class="kicker grad-text">JOIN ON YOUR PHONE</p>
+      <div class="join-qr-frame"><canvas class="join-qr" role="img" aria-label="QR code to join the game from a phone"></canvas></div>
+      <p class="sub qr-instruction">Scan, then type a lobby code</p>
+    </div>
+    <div class="home-lobbies">
+      <h2 class="home-title">Lobbies</h2>
+      <ul id="lobbies" class="lobbies"></ul>
+      <button id="btn-create" class="btn fire" type="button">Create a lobby</button>
+      <p id="create-error" class="error"></p>
+    </div>
+    <div class="home-board">
+      <h2 class="home-title">Leaderboard</h2>
+      <ol id="board" class="board"></ol>
+    </div>
+  </section>
+
   <!-- Lobi -->
   <section id="view-lobby" class="view">
     <div class="lobby-left">
-      <div class="potato big" id="lobby-potato"></div>
       <p class="kicker grad-text">JOIN ON YOUR PHONE</p>
       <div class="join-qr-frame">
-        <canvas id="join-qr" role="img" aria-label="QR code to join the game from a phone"></canvas>
+        <canvas class="join-qr" role="img" aria-label="QR code to join the game from a phone"></canvas>
       </div>
-      <p class="sub qr-instruction">Scan to open the player page</p>
+      <p class="sub qr-instruction">Scan, then type this code</p>
+      <p class="join-code" id="join-code"></p>
       <p class="error" id="qr-error" role="status"></p>
-      <p class="sub">Same Wi-Fi · landscape · 2–4 players</p>
+      <p class="sub">Landscape · 2–4 players</p>
     </div>
     <div class="lobby-right">
       <p class="label">PLAYERS <span id="lobby-count"></span></p>
@@ -68,6 +90,10 @@
       <p class="label">PRIZE CODE</p>
       <p class="code grad-text" id="winner-code"></p>
       <p class="sub">Compare with the code on the winner's phone</p>
+    </div>
+    <div class="over-board">
+      <h2 class="home-title">Leaderboard</h2>
+      <ol id="over-board" class="board"></ol>
     </div>
   </section>
 

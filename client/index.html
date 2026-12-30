@@ -19,15 +19,22 @@
       <div class="potato" id="join-potato"></div>
       <h1 class="title grad-text">Flaming<br>Potato</h1>
       <p class="tagline abs">// answer fast · pass it on · don't get burned</p>
-      <p id="join-note" class="join-note abs"></p>
+      <p class="join-note abs">Enter the lobby code from the big screen.</p>
       <form id="join-form" autocomplete="off">
-        <label class="field">
-          <span class="label">nickname</span>
-          <input id="name" maxlength="16" placeholder="your_name" autocomplete="off" spellcheck="false" required>
-        </label>
+        <div class="fields">
+          <label class="field field-code">
+            <span class="label">lobby code</span>
+            <input id="code" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          </label>
+          <label class="field">
+            <span class="label">nickname</span>
+            <input id="name" maxlength="16" placeholder="your_name" autocomplete="off" spellcheck="false" required>
+          </label>
+        </div>
         <button type="submit" class="btn-fire" id="join-btn">Join the game &nbsp;→</button>
       </form>
       <p id="join-error" class="error abs"></p>
+      <button type="button" class="btn-line abs" id="join-board">Leaderboard</button>
     </section>
 
     <!-- 2. Lobi -->
@@ -36,6 +43,7 @@
       <h2 class="big-title grad-text abs" id="lobby-title">You're in!</h2>
       <p class="waiting abs"><span class="dot"></span>Waiting for the host to start the game</p>
       <div class="chip-count abs" id="lobby-count">PLAYERS 1/4</div>
+      <button type="button" class="btn-line abs" id="lobby-leave">Leave lobby</button>
       <p class="list-head abs">PLAYERS</p>
       <ul id="lobby-list" class="players"></ul>
     </section>
@@ -107,7 +115,18 @@
           <span class="label">PRIZE CODE</span>
           <p id="prize-code" class="prize grad-text"></p>
         </div>
+        <div class="over-actions">
+          <button type="button" class="btn-line" id="over-board">Leaderboard</button>
+          <button type="button" class="btn-line" id="over-leave">Join another lobby</button>
+        </div>
       </div>
+    </section>
+
+    <!-- 8. Rang-lista -->
+    <section id="screen-board" class="screen">
+      <h2 class="board-title grad-text abs">Leaderboard</h2>
+      <button type="button" class="btn-line abs" id="board-back">Back</button>
+      <ol id="board" class="board abs"></ol>
     </section>
 
     <footer class="foot">

@@ -172,3 +172,14 @@ body.cracking .p-sparks, body.cracking .p-smoke { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   body[data-heat] .p-body { animation-duration: 2.4s !important; }
 }
+
+/* ---------- Rang-lista ---------- */
+.board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; align-content: start; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.board li { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font: 600 15px var(--sans); }
+.board li.me { border: 1.5px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--grad) border-box; }
+.board li.empty { color: var(--gray); font-weight: 500; }
+.board .rank { width: 24px; flex: none; font: 800 14px var(--mono); color: var(--gray); }
+.board li:nth-child(-n+3) .rank { color: var(--orange); }
+.board .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .wins { font: 400 12px var(--mono); color: var(--gray); }
+.board .points { min-width: 72px; text-align: right; font: 700 14px var(--mono); }

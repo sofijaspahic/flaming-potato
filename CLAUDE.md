@@ -6,7 +6,11 @@ Kad fitilj izgori, ko ga drži — ispada. Poslednji preostali dobija nagradu.
 
 ## Pravila (dogovoreno — ne menjati bez dogovora tima)
 
-- **2–4 igrača**, jedna soba, sve u memoriji (nema baze).
+- **2–4 igrača po lobiju**, najviše `MAX_LOBBIES` lobija istovremeno, sve u memoriji (nema baze).
+- **Lobiji:** jedan voditelj ih pravi na laptopu (`host:create`); igrač skenira QR (vodi na `/`), pa kuca kod lobija i nadimak.
+  Laptop prati jedan lobi (`host:watch`), a ostali igraju dalje. `host:reset` prazni lobi i čuva kod, `host:close` ga briše.
+- **Bodovi:** `POINTS_CORRECT` za tačan odgovor, `POINTS_WIN` za pobedu. Samo završene partije ulaze na rang-listu
+  (`server/src/leaderboard.ts`), koja sabira po nadimku i briše se kad se server ugasi.
 - **Skriveni fitilj:** runda traje nasumično **25–35 s** i to trajanje se **nikad ne šalje** telefonima.
   Umesto tajmera, krompirić pokazuje koliko je vruć: `heat` 0–3 (pragovi ~40/70/88 % fitilja, ±6 %), a poslednju sekundu `cracking`.
   Kad fitilj izgori, holder ispada (`game:eliminated`, reason `boom`).
@@ -80,12 +84,12 @@ npm run build && npm start   # produkcija (Render): server + client/dist
 Nisu deo servera; na događaju se ne pokreću.
 
 ```bash
-npm run bots                                    # 3 bota na localhost:3000
-npm run bots -- --count 2                       # 2 bota, ti si treći sa telefona
-npm run bots -- --url https://YOUR-APP.onrender.com
-npm run bots -- --start --key <HOST_KEY>        # botovi sami pokreću partiju
+npm run bots -- --code ABCD                     # 3 bota u lobi ABCD na localhost:3000
+npm run bots -- --code ABCD --count 2                       # 2 bota, ti si treći sa telefona
+npm run bots -- --code ABCD --url https://YOUR-APP.onrender.com
+npm run bots -- --start --key <HOST_KEY>        # botovi sami prave lobi i pokreću partiju
 npm run bots -- --start --loop --key <HOST_KEY> # partija za partijom (za rad na ekranu laptopa)
-npm run bots -- --speed 2 --accuracy 0.5        # brži / lošiji botovi
+npm run bots -- --code ABCD --speed 2 --accuracy 0.5        # brži / lošiji botovi
 ```
 Posle `host:reset` botovi se sami vraćaju u lobi.
 

@@ -68,9 +68,9 @@ const socket: GameSocket = io(SERVER_URL, {
   auth: (cb) => cb({ role: 'player', token: localStorage.getItem('token') ?? undefined }),
 });
 
-const res = await socket.emitWithAck('player:join', { name });
+const res = await socket.emitWithAck('player:join', { code, name });
 if (res.ok) { localStorage.setItem('token', res.token); localStorage.setItem('playerId', res.playerId); }
-else { /* res.error: 'GAME_FULL' | 'GAME_IN_PROGRESS' | 'INVALID_NAME' | 'NAME_TAKEN' */ }
+else { /* res.error: 'LOBBY_NOT_FOUND' | 'GAME_FULL' | 'GAME_IN_PROGRESS' | 'INVALID_NAME' | 'NAME_TAKEN' */ }
 
 socket.on('player:removed', () => { localStorage.removeItem('token'); /* nazad na prijavu */ });
 ```
@@ -83,7 +83,9 @@ Server šalje **celo stanje** (`game:state`) posle svake promene. Ti samo prikaz
 
 | Događaj | Ko dobija | Šta prikazati |
 |---|---|---|
-| `game:state` | svi | sve: lobi, ko drži krompirić, vrućina (`heat`, `cracking`), rok koraka, ko je ispao, pobednik |
+| `leaderboard` | svi | rang-lista |
+| `host:lobbies` | laptop | spisak svih lobija |
+| `game:state` | svi u lobiju | sve: lobi, ko drži krompirić, vrućina (`heat`, `cracking`), rok koraka, ko je ispao, pobednik |
 | `player:question` | samo telefon koji drži krompirić | pitanje + 4 dugmeta (i posle greške — uvek drugo pitanje) |
 | `player:missed` | samo holder | „Wrong!” / „Time's up!” (`reason`), `wrongStreak` |
 | `game:thrown` | svi | animacija leta (`fromId` → `toId`); `auto: true` = server bacio jer holder nije stigao |
@@ -94,12 +96,16 @@ Akcije (sve vraćaju `{ ok: true, ... }` ili `{ ok: false, error }`):
 
 | Ko | Akcija | Kada |
 |---|---|---|
-| telefon | `player:join { name }` | prijava u lobi |
+| telefon | `player:join { code, name }` | ulazak u lobi pomoću koda |
+| telefon | `player:leave` | izlazak, pre početka ili posle kraja partije |
 | telefon | `player:answer { questionId, choice }` → `{ correct }` | `holderStep === 'answering'` i ti si holder |
 | telefon | `player:throw { targetId }` | `holderStep === 'throwing'` i ti si holder |
-| laptop | `host:start` | lobi, 2–4 igrača |
-| laptop | `host:reset` | nova partija (svi telefoni dobijaju `player:removed`) |
-| laptop | `host:kick { playerId }` | samo u lobiju (npr. neprimereno ime) |
+| laptop | `host:create` → `{ code }` | nov lobi |
+| laptop | `host:watch { code }` | od sada stižu `game:*` događaji tog lobija |
+| laptop | `host:close { code }` | zatvara lobi |
+| laptop | `host:start { code }` | lobi, 2–4 igrača |
+| laptop | `host:reset { code }` | nova partija (svi telefoni dobijaju `player:removed`) |
+| laptop | `host:kick { code, playerId }` | samo u lobiju (npr. neprimereno ime) |
 
 ### Važne stvari
 - **Kome se baca:** koristi `state.validTargets` — server je već izračunao (živi, povezani). Ostale posivi. Ne računaj sam.
@@ -118,7 +124,7 @@ Akcije (sve vraćaju `{ ok: true, ... }` ili `{ ok: false, error }`):
 
 Botovi su lažni igrači (samo za testiranje). Iz korena repoa:
 ```bash
-npm run bots -- --url https://YOUR-APP.onrender.com --count 2       # 2 bota, ti si treći sa telefona
+npm run bots -- --url https://YOUR-APP.onrender.com --code ABCD --count 2  # 2 bota, ti si treći sa telefona
 npm run bots -- --url https://YOUR-APP.onrender.com --start --loop --key <HOST_KEY>
 #   ↑ partija za partijom — otvori /host?key=... i gledaj ceo tok: lobi, bacanja, eksplozije, pobednik
 ```

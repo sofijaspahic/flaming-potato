@@ -33,6 +33,16 @@ export const GAME_RULES = {
   /** Pauza između runde (animacija eksplozije) i sledeće runde. */
   BETWEEN_ROUNDS_MS: 3_000,
   MAX_NAME_LENGTH: 16,
+  /** Dužina koda kojim se ulazi u lobi. */
+  LOBBY_CODE_LENGTH: 4,
+  /** Koliko lobija može da postoji istovremeno. */
+  MAX_LOBBIES: 30,
+  /** Bodovi za tačan odgovor. */
+  POINTS_CORRECT: 10,
+  /** Dodatni bodovi za pobednika partije. */
+  POINTS_WIN: 50,
+  /** Koliko mesta se prikazuje na rang-listi. */
+  LEADERBOARD_SIZE: 50,
 } as const;
 
 // ───────────────────────── Modeli ─────────────────────────
@@ -63,9 +73,38 @@ export interface PublicPlayer {
   alive: boolean;
   /** false = telefon trenutno nije povezan (može da se vrati) */
   connected: boolean;
+  /** Bodovi osvojeni u ovoj partiji. */
+  score: number;
 }
 
-/** Stanje koje svi vide (laptop i svi telefoni). Šalje se posle svake promene. */
+/** Rezultat igrača na kraju partije (ulaz za rang-listu). */
+export interface GameResult {
+  name: string;
+  score: number;
+  won: boolean;
+}
+
+/** Red na rang-listi: zbir svih završenih partija pod tim nadimkom. */
+export interface LeaderboardEntry {
+  name: string;
+  points: number;
+  wins: number;
+  games: number;
+}
+
+/** Kratak pregled lobija za laptop (spisak svih lobija). */
+export interface LobbySummary {
+  code: string;
+  phase: GamePhase;
+  players: number;
+  /** Ime pobednika u fazi 'finished', inače null. */
+  winner: string | null;
+}
+
+/** Stanje partije zajedno sa kodom lobija kome pripada. */
+export type LobbyState = PublicGameState & { code: string };
+
+/** Stanje partije u jednom lobiju. Šalje se tom lobiju posle svake promene. */
 export interface PublicGameState {
   phase: GamePhase;
   players: PublicPlayer[];
@@ -124,6 +163,8 @@ export type HandshakeAuth =
   | { role: 'player'; token?: string };
 
 export type ErrorCode =
+  | 'LOBBY_NOT_FOUND'
+  | 'LOBBY_LIMIT'
   | 'GAME_FULL'
   | 'GAME_IN_PROGRESS'
   | 'INVALID_NAME'
@@ -144,9 +185,9 @@ export type Ack<T = object> =
 
 export interface ClientToServerEvents {
   // ── telefon ──
-  /** Prijava u lobi. Ako je token iz handshake-a važeći, igrač se vraća u igru i ovo nije potrebno. */
+  /** Ulazak u lobi pomoću koda. Ako je token iz handshake-a važeći, igrač se vraća u igru i ovo nije potrebno. */
   'player:join': (
-    payload: { name: string },
+    payload: { code: string; name: string },
     ack: (res: Ack<{ playerId: string; token: string }>) => void,
   ) => void;
   /** Odgovor na trenutno pitanje (choice = indeks u choices). */
@@ -156,18 +197,31 @@ export interface ClientToServerEvents {
   ) => void;
   /** Bacanje krompirića posle tačnog odgovora. */
   'player:throw': (payload: { targetId: string }, ack: (res: Ack) => void) => void;
+  /** Izlazak iz lobija; dozvoljen pre početka i posle kraja partije. */
+  'player:leave': (ack: (res: Ack) => void) => void;
 
   // ── laptop (samo role: 'host') ──
-  'host:start': (ack: (res: Ack) => void) => void;
-  /** Vraća sve u prazan lobi (nova partija). */
-  'host:reset': (ack: (res: Ack) => void) => void;
+  /** Pravi nov prazan lobi i vraća njegov kod. */
+  'host:create': (ack: (res: Ack<{ code: string }>) => void) => void;
+  /** Laptop prati samo jedan lobi odjednom: od sada dobija događaje tog lobija. */
+  'host:watch': (payload: { code: string }, ack: (res: Ack) => void) => void;
+  /** Zatvara lobi i izbacuje sve iz njega. */
+  'host:close': (payload: { code: string }, ack: (res: Ack) => void) => void;
+  'host:start': (payload: { code: string }, ack: (res: Ack) => void) => void;
+  /** Prazni lobi za novu partiju; kod ostaje isti. */
+  'host:reset': (payload: { code: string }, ack: (res: Ack) => void) => void;
   /** Izbacuje igrača iz lobija (npr. neprimereno ime). */
-  'host:kick': (payload: { playerId: string }, ack: (res: Ack) => void) => void;
+  'host:kick': (payload: { code: string; playerId: string }, ack: (res: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
-  /** Svima, posle svake promene stanja. */
-  'game:state': (state: PublicGameState) => void;
+  /** Svima, pri povezivanju i posle svake završene partije. */
+  leaderboard: (entries: LeaderboardEntry[]) => void;
+  /** Samo laptopu: spisak svih lobija, pri povezivanju i posle svake promene. */
+  'host:lobbies': (lobbies: LobbySummary[]) => void;
+  // Događaji 'game:*' stižu samo igračima tog lobija i laptopu koji ga prati.
+  /** Posle svake promene stanja. */
+  'game:state': (state: LobbyState) => void;
   /** Samo igraču koji drži krompirić: novo pitanje (na početku držanja, posle pogrešnog odgovora i posle isteka roka). */
   'player:question': (question: QuestionDTO) => void;
   /** Samo holderu: promašio je (pogrešan odgovor ili istekao rok od ANSWER_MS). */
@@ -176,6 +230,6 @@ export interface ServerToClientEvents {
   'game:eliminated': (payload: { playerId: string; round: number; reason: EliminationReason }) => void;
   /** Svima: krompirić bačen (za animaciju). auto = holder nije bacio za THROW_MS pa je server bacio nasumično. */
   'game:thrown': (payload: { fromId: string; toId: string; auto: boolean }) => void;
-  /** Samo izbačenom igraču (host:kick ili reset) — telefon briše token i vraća se na prijavu. */
+  /** Igrač više nije u lobiju (izbačen, lobi ispražnjen ili zatvoren, token ne važi) — telefon briše token i vraća se na prijavu. */
   'player:removed': () => void;
 }
