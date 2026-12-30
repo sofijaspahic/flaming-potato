@@ -1,12 +1,12 @@
 # Flaming Potato
 
-A real-time multiplayer hot potato quiz about JetBrains IDEs. One host runs the game from a laptop, and players join from their phones by scanning a QR code and typing a lobby code. Each lobby holds 2–4 players, and many lobbies can play at the same time. There is no app to install.
+A real-time multiplayer hot potato quiz about JetBrains IDEs. One host runs the game from a laptop, and players join from their phones by scanning a QR code. Each lobby holds 2–4 players, and many lobbies can play at the same time. There is no app to install.
 
 > The original version was built by a team at a hackathon. This repository is my own continuation of that project, with improvements and new features.
 
 ## How to play
 
-1. The host creates a lobby on the laptop for each group. Players scan the QR code, then enter the lobby code and a nickname.
+1. The host creates a lobby on the laptop for each group. Players scan its QR code and enter a nickname. They can also open the site and type the lobby code.
 2. A random player gets the potato and has to answer a multiple-choice question.
 3. After a correct answer, they swipe the potato toward another player.
 4. A hidden fuse is burning the whole time. The potato gets visibly hotter, but nobody sees a timer.
@@ -25,15 +25,18 @@ This is an independent project and is not affiliated with or endorsed by JetBrai
 - "New game" empties a lobby and keeps its code. "Close lobby" removes it.
 - A correct answer is worth 10 points, and winning a game adds 50.
 - The leaderboard adds up points from every finished game in every lobby. Players are identified by nickname, so the same nickname shares one entry.
-- The leaderboard and all lobbies are kept in memory. They are cleared when the server restarts, which includes a free Render service going to sleep.
+- With a database, the leaderboard is permanent (see below). Without one, it is cleared when the server restarts, which includes a free Render service going to sleep.
+- Lobbies are always kept in memory, so a restart closes them.
+- The laptop plays sounds: ticking that speeds up with the heat, throws, explosions and a fanfare for the winner. The "Sound" button turns them off.
 
 ## Tech stack
 
 - **Server:** Node.js, TypeScript, Express, Socket.IO
 - **Client:** TypeScript, Vite
+- **Database (optional):** PostgreSQL
 - **Tests:** Vitest
 
-Game state is kept in memory, so no database is needed.
+Games are kept in memory. A Postgres database is optional and stores only the leaderboard.
 
 ## Project structure
 
@@ -73,6 +76,10 @@ You need Node.js 20 or newer and npm.
 
 To test on your own, create a lobby and add bots to it with `npm run bots -- --code ABCD`.
 
+## Permanent leaderboard
+
+Set `DATABASE_URL` to a Postgres connection string, in `.env` locally or as an environment variable on the server. The table is created automatically. Any Postgres works, for example a free [Neon](https://neon.com) project.
+
 ## Tests and build
 
 ```sh
@@ -83,4 +90,4 @@ npm run build
 
 ## Deployment
 
-The project includes a `render.yaml` for [Render](https://render.com). Set `HOST_KEY` as an environment variable in the Render dashboard. After deployment, `/` is the player page and `/host?key=<HOST_KEY>` is the host screen.
+The project includes a `render.yaml` for [Render](https://render.com). Set `HOST_KEY`, and optionally `DATABASE_URL`, as environment variables in the Render dashboard. After deployment, `/` is the player page and `/host?key=<HOST_KEY>` is the host screen.

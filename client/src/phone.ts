@@ -1,5 +1,5 @@
-// Flaming Potato: telefon. Izgled prati Figma ekrane (landscape 844×390, JetBrains tema).
-// Sva logika je na serveru: telefon prikazuje game:state i šalje odgovor/bacanje.
+// Flaming Potato: phone screen. The layout follows the Figma screens (landscape 844×390, JetBrains theme).
+// All logic is on the server: the phone displays game:state and sends answers and throws.
 import './styles/base.css';
 import './styles/phone.css';
 import { GAME_RULES, type Ack, type ErrorCode, type LeaderboardEntry, type LobbyState, type PublicPlayer, type QuestionDTO } from '../../shared/events';
@@ -15,40 +15,40 @@ const K_NAME = 'vk.name';
 mountPotatoes();
 mountOverlays();
 
-// ───────────────────────── Stanje telefona ─────────────────────────
+// ───────────────────────── Phone state ─────────────────────────
 
 let S: LobbyState | null = null;
 let leaderboard: LeaderboardEntry[] = [];
-/** Rang-lista je otvorena preko prijave ili kraja partije. */
+/** The leaderboard is open on top of the join or game-over screen. */
 let boardOpen = false;
-/** Igrač je sam kliknuo na izlazak — player:removed tada nije iznenađenje. */
+/** The player chose to leave, so player:removed is not a surprise. */
 let leaving = false;
 let myId: string | null = store.get(K_ID);
 const clock = new ServerClock();
 
-/** Trenutno pitanje (stiže samo holderu). */
+/** Current question (only the holder receives it). */
 let question: QuestionDTO | null = null;
-/** Odgovor je poslat — dugmad su zaključana dok ne stigne rezultat ili novo pitanje. */
+/** The answer was sent; buttons are locked until the result or a new question arrives. */
 let answering = false;
-/** Poruka ispod pitanja posle greške ili isteka roka. */
+/** Message below the question after a mistake or a timeout. */
 let feedback = '';
 let outReason: 'boom' | 'wrong' = 'boom';
-/** U ovom koraku bacanja je već bačeno (čeka se server). */
+/** The throw was already made in this step (waiting for the server). */
 let thrown = false;
-/** Ekran ostaje još malo (zelen odgovor, let krompira) pre nego što pređe na sledeći. */
+/** Keep a screen a little longer (green answer, potato in flight) before moving on. */
 let hold: { screen: string; until: number } | null = null;
-/** Ekran pobednika se prikazuje tek kad se eksplozija odigra. */
+/** The winner screen appears only after the explosion has played. */
 let overReady = false;
 let overTimer: ReturnType<typeof setTimeout> | undefined;
 let lastHeat = 0;
-/** Ključevi već iscrtanih ekrana, da novo stanje (npr. promena vrućine) ne resetuje pitanje ili bacanje. */
+/** Keys of the screens already drawn, so a new state (e.g. a heat change) does not reset the question or the throw. */
 let questionKey = '';
 let throwKey = '';
 
 const nameOf = (id: string | null) => S?.players.find((p) => p.id === id)?.name ?? 'someone';
 const me = (): PublicPlayer | undefined => S?.players.find((p) => p.id === myId);
 
-// ───────────────────────── Skaliranje: 844×390 stane na bilo koji ekran ─────────────────────────
+// ───────────────────────── Scaling: 844×390 fits any screen ─────────────────────────
 
 let scale = 1;
 function fit(): void {
@@ -65,7 +65,7 @@ function show(name: string): void {
   $('stage').dataset.screen = name;
 }
 
-// ───────────────────────── Iscrtavanje ─────────────────────────
+// ───────────────────────── Rendering ─────────────────────────
 
 let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -76,7 +76,7 @@ function render(): void {
 
   if (!S || !p) return renderJoin();
 
-  // Zadrži trenutni ekran kratko (animacija), pa iscrtaj ponovo.
+  // Keep the current screen for a moment (animation), then render again.
   if (hold && Date.now() < hold.until) {
     clearTimeout(holdTimer);
     holdTimer = setTimeout(render, hold.until - Date.now() + 10);
@@ -90,7 +90,7 @@ function render(): void {
       overTimer ??= setTimeout(() => {
         overReady = true;
         render();
-      }, 1600); // pusti da se eksplozija odigra
+      }, 1600); // let the explosion play first
     } else return renderOver();
   } else {
     overReady = false;
@@ -150,7 +150,7 @@ function renderWatch(): void {
   show('watch');
 }
 
-// ───────────────────────── 3. Pitanje ─────────────────────────
+// ───────────────────────── 3. Question ─────────────────────────
 
 function renderStrikes(): void {
   const el = $('strikes');
@@ -163,8 +163,8 @@ function renderStrikes(): void {
 }
 
 /**
- * Tekst pitanja: delovi između `backtickova` se prikazuju kao kod (monospace).
- * Gradi se preko čvorova (bez innerHTML), a sve je u jednom <span> jer je .question flex kontejner.
+ * Question text: parts between `backticks` are shown as code (monospace).
+ * Built from nodes (no innerHTML), all inside one <span> because .question is a flex container.
  */
 function setQuestionText(el: HTMLElement, text: string): void {
   const span = document.createElement('span');
@@ -193,7 +193,7 @@ function renderQuestion(): void {
   renderStrikes();
   setHint();
   show('question');
-  if (key === questionKey) return; // isto pitanje: ne diraj dugmad ni traku
+  if (key === questionKey) return; // same question: leave the buttons and the bar alone
   questionKey = key;
 
   const qt = $('q-text');
@@ -223,9 +223,9 @@ async function answer(choice: number, btn: HTMLButtonElement): Promise<void> {
   btn.dataset.picked = '1';
   freezeBar($('q-bar'));
   const res = await socket.emitWithAck('player:answer', { questionId: q.id, choice });
-  if (question?.id !== q.id) return; // već je stiglo novo pitanje (posle greške)
+  if (question?.id !== q.id) return; // a new question has already arrived (after a mistake)
   if (!res.ok) {
-    answering = false; // npr. STALE_QUESTION: samo otključaj
+    answering = false; // e.g. STALE_QUESTION: just unlock
     $('q-options').querySelectorAll('button').forEach((x) => (x.disabled = false));
     delete btn.dataset.picked;
     return;
@@ -234,14 +234,14 @@ async function answer(choice: number, btn: HTMLButtonElement): Promise<void> {
     btn.classList.add('correct');
     feedback = '';
     vibrate(40);
-    hold = { screen: 'question', until: Date.now() + 300 }; // kratko pokaži zeleno
+    hold = { screen: 'question', until: Date.now() + 300 }; // show green briefly
     render();
   }
 }
 
-// ───────────────────────── 4. Bacanje: zamah prstom (swipe/fling) ka igraču ─────────────────────────
-// Klik na igrača ne radi ništa. Igrač vuče krompir, a kad pusti, krompir leti
-// u smeru poslednjeg dela pokreta (zamah) ka igraču čiji je ugao najbliži.
+// ───────────────────────── 4. Throwing: flick toward a player ─────────────────────────
+// Tapping a player does nothing. The player drags the potato, and on release it flies
+// in the direction of the last part of the movement (the flick), to the player at the closest angle.
 
 interface Sample {
   x: number;
@@ -257,12 +257,12 @@ interface Target {
   valid: boolean;
 }
 
-const START = { x: 422, y: 253 }; // centar krompira u ruci
+const START = { x: 422, y: 253 }; // center of the potato in the hand
 const POT = { w: 50, h: 62.5 };
-const FLICK_WINDOW_MS = 100; // smer = pokret u poslednjih ~100 ms
-const MIN_FLICK = 18; // najmanji zamah (px na ekranu 844×390)
-const MIN_DRAG = 40; // najmanje pomeranje od početka
-const TRAIL_MS = 320; // koliko dugo trag ostaje iza krompira
+const FLICK_WINDOW_MS = 100; // direction = movement in the last ~100 ms
+const MIN_FLICK = 18; // shortest flick (px on the 844×390 screen)
+const MIN_DRAG = 40; // shortest distance from the start
+const TRAIL_MS = 320; // how long the trail stays behind the potato
 let targets: Target[] = [];
 let drag: { samples: Sample[] } | null = null;
 let trailRaf = 0;
@@ -280,7 +280,7 @@ function renderThrow(): void {
   const sameStep = throwKey.split('|')[0] === String(S?.stepEndsAt ?? '');
   throwKey = key;
 
-  // Polukrug iznad igrača: od 160° (levo) do 20° (desno); posivljeni = nisu validna meta.
+  // Half circle above the player: from 160° (left) to 20° (right); greyed out = not a valid target.
   const box = $('throw-list');
   box.innerHTML = '';
   const valid = new Set(S?.validTargets ?? []);
@@ -291,7 +291,7 @@ function renderThrow(): void {
     const a = (deg * Math.PI) / 180;
     const x = 422 + 300 * Math.cos(a);
     const y = 340 - 250 * Math.sin(a);
-    const el = document.createElement('div'); // nije dugme: klik na igrača ne radi ništa
+    const el = document.createElement('div'); // not a button: tapping a player does nothing
     el.className = 'target';
     el.classList.toggle('blocked', !valid.has(p.id));
     el.style.left = `${x}px`;
@@ -300,7 +300,7 @@ function renderThrow(): void {
     box.append(el);
     return { id: p.id, x, y, angle: Math.atan2(START.y - y, x - START.x), el, valid: valid.has(p.id) };
   });
-  if (sameStep) return; // samo su se mete promenile (neko izgubio vezu) — ne prekidaj zamah
+  if (sameStep) return; // only the targets changed (someone lost connection), so do not interrupt the flick
 
   $('me-avatar').innerHTML = '';
   $('me-avatar').append(avatar(me()?.name ?? 'You', 60));
@@ -322,7 +322,7 @@ function stagePoint(e: PointerEvent): { x: number; y: number } {
   return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
 }
 
-/** Smer zamaha: vektor iz poslednjeg dela pokreta (ne od početne do krajnje tačke). */
+/** Flick direction: vector of the last part of the movement (not from the first to the last point). */
 function flickVector(samples: Sample[]): { dx: number; dy: number } {
   const last = samples.at(-1);
   let first = samples.at(-2);
@@ -335,9 +335,9 @@ function flickVector(samples: Sample[]): { dx: number; dy: number } {
   return { dx: last.x - first.x, dy: last.y - first.y };
 }
 
-/** Validan igrač čiji je ugao najbliži smeru; null ako smer ide nadole (unazad). */
+/** The valid player at the angle closest to the direction; null if it points down (backwards). */
 function targetForDirection(dx: number, dy: number): Target | null {
-  const ang = Math.atan2(-dy, dx); // gore = pozitivno
+  const ang = Math.atan2(-dy, dx); // up = positive
   if (ang < -0.15 || ang > Math.PI + 0.15) return null;
   let best: Target | null = null;
   let bd = Infinity;
@@ -353,7 +353,7 @@ function targetForDirection(dx: number, dy: number): Target | null {
   return best;
 }
 
-/** Na koga se nišani dok se vuče: smer trenutnog pokreta, ili od početka do prsta. */
+/** Who is being aimed at while dragging: direction of the current movement, or from the start to the finger. */
 function aimTarget(samples: Sample[]): Target | null {
   const v = flickVector(samples);
   if (Math.hypot(v.dx, v.dy) >= 6) return targetForDirection(v.dx, v.dy);
@@ -367,7 +367,7 @@ function highlight(t: Target | null): void {
   targets.forEach((x) => x.el.classList.toggle('hot', x === t));
 }
 
-// Trag iza krompira u JetBrains gradijentu: rep ljubičast, pa roze, glava narandžasta.
+// Trail behind the potato in the JetBrains gradient: purple tail, then pink, orange head.
 const TRAIL_STOPS: [number, number[]][] = [
   [0, [107, 87, 255]],
   [0.5, [255, 49, 140]],
@@ -411,7 +411,7 @@ pot.addEventListener('pointerdown', (e) => {
   try {
     pot.setPointerCapture(e.pointerId);
   } catch {
-    /* nije podržano */
+    /* not supported */
   }
   clearTrail();
   const p = stagePoint(e);
@@ -446,7 +446,7 @@ function endDrag(e: PointerEvent): void {
     if (t) return void throwTo(t);
     toast(speed < MIN_FLICK ? 'Too gentle! Swipe faster toward a player' : 'Wrong way! Swipe up toward a player');
   }
-  // prekratak pokret ili unazad: krompir se vraća u ruku
+  // too short or backwards: the potato returns to the hand
   highlight(null);
   pot.classList.add('snap');
   placePotato(START.x, START.y);
@@ -461,7 +461,7 @@ async function throwTo(t: Target): Promise<void> {
   highlight(t);
   pot.classList.remove('snap', 'dragging');
   void pot.offsetWidth;
-  pot.classList.add('flying'); // CSS animira let do igrača
+  pot.classList.add('flying'); // CSS animates the flight to the player
   placePotato(t.x, t.y);
   vibrate(40);
   hold = { screen: 'throw', until: Date.now() + 420 };
@@ -474,12 +474,12 @@ async function throwTo(t: Target): Promise<void> {
     render();
   }
 }
-/** Posle odbijenog bacanja: da li je i dalje moj korak bacanja (server možda već bacio sam). */
+/** After a rejected throw: is it still my turn to throw (the server may have thrown already). */
 function canThrowAfterFail(): boolean {
   return !!S && S.holderId === myId && S.holderStep === 'throwing';
 }
 
-// ───────────────────────── 6. Ispao si ─────────────────────────
+// ───────────────────────── 6. You are out ─────────────────────────
 
 function renderOut(): void {
   const wrong = outReason === 'wrong';
@@ -498,7 +498,7 @@ function renderOut(): void {
   show('out');
 }
 
-// ───────────────────────── 7. Kraj igre ─────────────────────────
+// ───────────────────────── 7. Game over ─────────────────────────
 
 function makeConfetti(): void {
   const box = $('confetti');
@@ -536,7 +536,7 @@ function renderOver(): void {
   show('over');
 }
 
-// ───────────────────────── Konekcija ─────────────────────────
+// ───────────────────────── Connection ─────────────────────────
 
 const socket = connect((cb) => cb({ role: 'player', token: store.get(K_TOKEN) ?? undefined }));
 
@@ -564,9 +564,9 @@ socket.on('game:state', (state) => {
   clock.sync(state.serverNow);
   setHeat(state.heat, state.cracking);
 
-  // Partija je počela: rang-lista ne sme da zakloni igru.
+  // A game is running: the leaderboard must not cover it.
   if (state.phase !== 'finished') boardOpen = false;
-  // Nisam više u ovom lobiju: nazad na prijavu.
+  // No longer in this lobby: back to the join screen.
   if (myId && !state.players.some((p) => p.id === myId)) forgetMe();
 
   const holding = state.phase === 'playing' && state.holderId === myId;
@@ -574,7 +574,7 @@ socket.on('game:state', (state) => {
   if (holding && state.cracking && !prev?.cracking) vibrate([80, 30, 80, 30, 80, 30, 80]);
   lastHeat = state.heat;
 
-  // Upravo sam dobio krompirić.
+  // I just received the potato.
   if (holding && prev?.holderId !== myId) {
     feedback = '';
     vibrate([120, 60, 120]);
@@ -640,7 +640,7 @@ function forgetMe(): void {
   store.remove(K_TOKEN);
 }
 
-// ───────────────────────── Prijava ─────────────────────────
+// ───────────────────────── Joining ─────────────────────────
 
 const JOIN_ERRORS: Partial<Record<ErrorCode, string>> = {
   LOBBY_NOT_FOUND: 'No lobby with that code. Check the big screen.',
@@ -654,6 +654,12 @@ const nameInput = $<HTMLInputElement>('name');
 nameInput.value = store.get(K_NAME) ?? '';
 const codeInput = $<HTMLInputElement>('code');
 codeInput.maxLength = GAME_RULES.LOBBY_CODE_LENGTH;
+// The lobby QR code opens /?code=ABCD: the code is filled in and only the nickname is left.
+const codeFromQr = new URLSearchParams(location.search).get('code')?.trim().toUpperCase().slice(0, GAME_RULES.LOBBY_CODE_LENGTH);
+if (codeFromQr) {
+  codeInput.value = codeFromQr;
+  $('join-note').textContent = 'Pick a nickname and join the lobby.';
+}
 $('join-form').addEventListener('submit', (e) => {
   e.preventDefault();
   void join();
@@ -691,7 +697,7 @@ async function join(): Promise<void> {
 async function leave(): Promise<void> {
   leaving = true;
   const res = await socket.emitWithAck('player:leave');
-  if (res.ok) return; // ostalo radi player:removed
+  if (res.ok) return; // player:removed does the rest
   leaving = false;
   toast('You cannot leave during a game.');
 }

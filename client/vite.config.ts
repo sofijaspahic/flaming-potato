@@ -2,8 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-// client/ je koren Vite projekta. Build ide u client/dist, odakle ga server servira:
-//   index.html → telefon (/)      host.html → laptop (/host)
+// client/ is the root of the Vite project. The build goes to client/dist, from where the server serves it:
+//   index.html → phone (/)      host.html → laptop (/host)
 const root = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
@@ -19,8 +19,8 @@ export default defineConfig({
     },
   },
   server: {
-    host: true, // telefon na istoj Wi-Fi mreži može da otvori dev server
-    // Bez VITE_SERVER_URL socket ide kroz proxy na lokalni server (npm run dev).
+    host: true, // a phone on the same Wi-Fi can open the dev server
+    // Without VITE_SERVER_URL the socket goes through the proxy to the local server (npm run dev).
     proxy: { '/socket.io': { target: 'http://localhost:3000', ws: true } },
   },
 });

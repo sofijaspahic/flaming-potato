@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import type { QuestionDTO } from '../../shared/events.js';
 
-/** Pitanje kako stoji u content/questions.json (sa tačnim odgovorom — nikad se ne šalje klijentu). */
+/** A question as stored in content/questions.json (with the correct answer, which is never sent to clients). */
 export interface Question extends QuestionDTO {
-  /** Indeks tačnog odgovora u choices. */
+  /** Index of the correct answer in choices. */
   answer: number;
-  /** 1 = lako, 2 = srednje, 3 = teško */
+  /** 1 = easy, 2 = medium, 3 = hard */
   difficulty: 1 | 2 | 3;
 }
 
@@ -13,29 +13,29 @@ export function toDTO(q: Question): QuestionDTO {
   return { id: q.id, ide: q.ide, text: q.text, choices: [...q.choices] };
 }
 
-/** Proverava format; baca grešku sa spiskom svih problema da autor sadržaja zna šta da popravi. */
+/** Checks the format; throws an error listing every problem, so the author knows what to fix. */
 export function validateQuestions(data: unknown): Question[] {
-  if (!Array.isArray(data)) throw new Error('questions.json mora biti niz pitanja');
-  if (data.length === 0) throw new Error('questions.json ne sme biti prazan');
+  if (!Array.isArray(data)) throw new Error('questions.json must be an array of questions');
+  if (data.length === 0) throw new Error('questions.json must not be empty');
 
   const errors: string[] = [];
   const ids = new Set<string>();
 
   data.forEach((q: any, i) => {
-    const where = `pitanje #${i} (${q?.id ?? 'bez id'})`;
-    if (typeof q?.id !== 'string' || !q.id) errors.push(`${where}: nedostaje id`);
-    else if (ids.has(q.id)) errors.push(`${where}: duplikat id`);
+    const where = `question #${i} (${q?.id ?? 'no id'})`;
+    if (typeof q?.id !== 'string' || !q.id) errors.push(`${where}: missing id`);
+    else if (ids.has(q.id)) errors.push(`${where}: duplicate id`);
     else ids.add(q.id);
-    if (typeof q?.ide !== 'string' || !q.ide) errors.push(`${where}: nedostaje ide`);
-    if (typeof q?.text !== 'string' || !q.text) errors.push(`${where}: nedostaje text`);
+    if (typeof q?.ide !== 'string' || !q.ide) errors.push(`${where}: missing ide`);
+    if (typeof q?.text !== 'string' || !q.text) errors.push(`${where}: missing text`);
     if (!Array.isArray(q?.choices) || q.choices.length !== 4 || q.choices.some((c: unknown) => typeof c !== 'string' || !c))
-      errors.push(`${where}: choices mora imati tačno 4 neprazna stringa`);
-    else if (new Set(q.choices).size !== 4) errors.push(`${where}: choices sadrži duplikate`);
-    if (!Number.isInteger(q?.answer) || q.answer < 0 || q.answer > 3) errors.push(`${where}: answer mora biti 0–3`);
-    if (![1, 2, 3].includes(q?.difficulty)) errors.push(`${where}: difficulty mora biti 1, 2 ili 3`);
+      errors.push(`${where}: choices must have exactly 4 non-empty strings`);
+    else if (new Set(q.choices).size !== 4) errors.push(`${where}: choices contains duplicates`);
+    if (!Number.isInteger(q?.answer) || q.answer < 0 || q.answer > 3) errors.push(`${where}: answer must be 0–3`);
+    if (![1, 2, 3].includes(q?.difficulty)) errors.push(`${where}: difficulty must be 1, 2 or 3`);
   });
 
-  if (errors.length) throw new Error(`Neispravan questions.json:\n  - ${errors.join('\n  - ')}`);
+  if (errors.length) throw new Error(`Invalid questions.json:\n  - ${errors.join('\n  - ')}`);
   return data as Question[];
 }
 

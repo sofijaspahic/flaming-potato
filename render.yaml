@@ -8,5 +8,7 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
+      - key: DATABASE_URL
+        sync: false # Postgres connection string for the leaderboard; optional
       - key: HOST_KEY
         sync: false # set manually in the Render dashboard

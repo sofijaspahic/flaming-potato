@@ -14,14 +14,14 @@ import {
 import { toDTO, type Question } from '../questions.js';
 
 /**
- * Čista logika igre — ne zna ništa o socket.io.
- * Vreme i nasumičnost se ubacuju spolja (Clock / random) da bi testovi bili deterministički.
+ * Pure game logic: knows nothing about socket.io.
+ * Time and randomness are injected (Clock / random) so that tests are deterministic.
  *
- * Pravila (vidi GAME_RULES):
- *  - skriveni fitilj FUSE_MIN_MS–FUSE_MAX_MS; klijenti vide samo heat 0–3 i cracking
- *  - holder ima ANSWER_MS za odgovor; istek = pogrešan odgovor; MAX_WRONG zaredom → ispada ('wrong')
- *  - posle tačnog odgovora ima THROW_MS da baci; istek → server baca nasumičnoj validnoj meti
- *  - kad fitilj izgori, ispada onaj ko drži krompirić ('boom')
+ * Rules (see GAME_RULES):
+ *  - hidden fuse FUSE_MIN_MS–FUSE_MAX_MS; clients only see heat 0–3 and cracking
+ *  - the holder has ANSWER_MS to answer; a timeout is a wrong answer; MAX_WRONG in a row → out ('wrong')
+ *  - after a correct answer they have THROW_MS to throw; on timeout the server throws to a random valid target
+ *  - when the fuse burns out, whoever holds the potato is out ('boom')
  */
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: ErrorCode };
@@ -38,7 +38,7 @@ export const realClock: Clock = {
   clearTimeout: (h) => clearTimeout(h as NodeJS.Timeout),
 };
 
-/** Šta transport sloj (socket.io) treba da pošalje kad se nešto desi. */
+/** What the transport layer (socket.io) should send when something happens. */
 export interface GameListener {
   stateChanged(): void;
   question(playerId: string, question: QuestionDTO): void;
@@ -46,13 +46,13 @@ export interface GameListener {
   eliminated(playerId: string, round: number, reason: EliminationReason): void;
   thrown(fromId: string, toId: string, auto: boolean): void;
   removed(playerId: string): void;
-  /** Partija je završena; prekinute partije se ne prijavljuju. */
+  /** The game has finished; interrupted games are not reported. */
   finished(results: GameResult[]): void;
 }
 
 interface Player {
   id: string;
-  /** Tajni token za povratak posle prekida veze — zna ga samo taj telefon. */
+  /** Secret token for coming back after a lost connection; only that phone knows it. */
   token: string;
   name: string;
   alive: boolean;
@@ -60,10 +60,10 @@ interface Player {
   score: number;
 }
 
-/** Koliko dugo igrač sme da bude bez veze u lobiju pre nego što ga server izbaci (oslobađa mesto). */
+/** How long a player may be disconnected in the lobby before losing their place. */
 export const LOBBY_DISCONNECT_MS = 20_000;
 
-/** Trajanja iz GAME_RULES koja testovi smeju da promene (npr. da testiraju samo fitilj, bez rokova). */
+/** Durations from GAME_RULES that tests may change (e.g. to test only the fuse, without deadlines). */
 type TimingKey =
   | 'FUSE_MIN_MS'
   | 'FUSE_MAX_MS'
@@ -79,9 +79,9 @@ export interface GameOptions {
   listener: GameListener;
   clock?: Clock;
   random?: () => number;
-  /** Za testove; podrazumevano LOBBY_DISCONNECT_MS. */
+  /** For tests; defaults to LOBBY_DISCONNECT_MS. */
   lobbyDisconnectMs?: number;
-  /** Za testove; u igri se uvek koriste vrednosti iz GAME_RULES. */
+  /** For tests; the real game always uses the values from GAME_RULES. */
   timings?: Partial<Timings>;
 }
 
@@ -91,7 +91,7 @@ export class Game {
   private readonly clock: Clock;
   private readonly random: () => number;
   private readonly lobbyDisconnectMs: number;
-  /** Trajanja (GAME_RULES, osim ako ih test ne promeni). */
+  /** Durations (GAME_RULES unless a test changes them). */
   private readonly t: Timings;
 
   private phase: GamePhase = 'lobby';
@@ -104,23 +104,23 @@ export class Game {
 
   private heat: HeatLevel = 0;
   private cracking = false;
-  /** Rok za trenutni korak holdera (odgovor ili bacanje). */
+  /** Deadline of the holder's current step (answer or throw). */
   private stepEndsAt: number | null = null;
   private stepMs: number | null = null;
-  /** Pogrešni odgovori holdera sa ovim krompirićem; resetuje se na tačan odgovor i pri svakom primanju. */
+  /** The holder's wrong answers with this potato; reset by a correct answer and whenever the potato is received. */
   private wrongStreak = 0;
 
-  /** Trenutno pitanje igrača koji drži krompirić (sa tačnim odgovorom). */
+  /** Current question of the player holding the potato (including the correct answer). */
   private currentQuestion: Question | null = null;
-  /** Id-jevi pitanja već postavljenih u ovoj partiji — ne ponavljaju se. */
+  /** Ids of questions already asked in this game; they are not repeated. */
   private usedQuestionIds = new Set<string>();
-  /** Poslednje postavljeno pitanje (da se ne ponovi odmah ni kad se lista isprazni). */
+  /** The last question asked (so it is not repeated right away even when the pool runs out). */
   private lastQuestionId: string | null = null;
-  /** Tajmeri runde: fitilj, faze vrućine, pucanje, predaja posle ispadanja, pauza između rundi. */
+  /** Round timers: fuse, heat stages, cracking, passing on after a player is out, pause between rounds. */
   private roundTimers = new Set<unknown>();
-  /** Tajmer roka za trenutni korak holdera. */
+  /** Timer for the holder's current step. */
   private stepTimer: unknown = null;
-  /** Tajmeri za izbacivanje igrača koji su u lobiju bez veze (playerId → handle). */
+  /** Timers for removing players who are disconnected in the lobby (playerId → handle). */
   private lobbyTimers = new Map<string, unknown>();
 
   constructor(opts: GameOptions) {
@@ -142,7 +142,7 @@ export class Game {
     };
   }
 
-  // ───────────────────────── Lobi i konekcije ─────────────────────────
+  // ───────────────────────── Lobby and connections ─────────────────────────
 
   join(rawName: string): Result<{ playerId: string; token: string }> {
     if (this.phase !== 'lobby') return { ok: false, error: 'GAME_IN_PROGRESS' };
@@ -158,26 +158,26 @@ export class Game {
     return { ok: true, playerId: player.id, token: player.token };
   }
 
-  /** Vraća id igrača za važeći token (povratak posle prekida veze), inače null. */
+  /** Returns the player id for a valid token (coming back after a lost connection), otherwise null. */
   playerIdForToken(token: string | undefined): string | null {
     if (!token) return null;
     return this.players.find((p) => p.token === token)?.id ?? null;
   }
 
-  /** Vraća true ako se stanje promenilo (tada je holderu već ponovo poslato pitanje, ako ga ima). */
+  /** Returns true if the state changed (the holder has then already been sent their question again, if any). */
   setConnected(playerId: string, connected: boolean): boolean {
     const p = this.findPlayer(playerId);
     if (!p || p.connected === connected) return false;
     p.connected = connected;
 
     if (this.phase === 'lobby') {
-      // U lobiju: ko ode i ne vrati se za lobbyDisconnectMs, gubi mesto (ima ih samo 4).
+      // In the lobby: whoever leaves and does not return within lobbyDisconnectMs loses their place (there are only 4).
       if (connected) this.cancelLobbyTimer(playerId);
       else this.lobbyTimers.set(playerId, this.clock.setTimeout(() => this.dropFromLobby(playerId), this.lobbyDisconnectMs));
     }
 
     this.listener.stateChanged();
-    // Ako se holder vratio dok odgovara, ponovo mu pošalji pitanje (rok se ne produžava).
+    // If the holder came back while answering, send the question again (the deadline is not extended).
     if (connected && playerId === this.holderId && this.holderStep === 'answering' && this.currentQuestion) {
       this.listener.question(playerId, toDTO(this.currentQuestion));
     }
@@ -191,7 +191,7 @@ export class Game {
     return { ok: true };
   }
 
-  /** Igrač sam izlazi: pre početka ili posle kraja partije (usred igre ne može). */
+  /** The player leaves on their own: before the start or after the end of a game, but not during it. */
   leave(playerId: string): Result {
     if (this.phase !== 'lobby' && this.phase !== 'finished') return { ok: false, error: 'GAME_IN_PROGRESS' };
     if (!this.findPlayer(playerId)) return { ok: false, error: 'UNAUTHORIZED' };
@@ -205,7 +205,7 @@ export class Game {
     if (this.phase === 'lobby' && p && !p.connected) this.removePlayers([playerId]);
   }
 
-  /** Uklanja igrače iz lobija, obaveštava ih (player:removed) i šalje novo stanje. */
+  /** Removes players from the lobby, notifies them (player:removed) and sends the new state. */
   private removePlayers(ids: string[]): void {
     if (ids.length === 0) return;
     ids.forEach((id) => this.cancelLobbyTimer(id));
@@ -224,7 +224,7 @@ export class Game {
     for (const id of [...this.lobbyTimers.keys()]) this.cancelLobbyTimer(id);
   }
 
-  /** Nova partija: briše sve igrače i vraća se u lobi. */
+  /** New game: removes all players and returns to the lobby. */
   reset(): void {
     this.clearRoundTimers();
     this.clearStep();
@@ -246,11 +246,11 @@ export class Game {
     this.listener.stateChanged();
   }
 
-  // ───────────────────────── Tok igre ─────────────────────────
+  // ───────────────────────── Game flow ─────────────────────────
 
   start(): Result {
     if (this.phase !== 'lobby') return { ok: false, error: 'GAME_IN_PROGRESS' };
-    // Ko nije povezan u trenutku starta, ne ulazi u igru (inače bi sigurno ispao u prvoj rundi).
+    // Players who are disconnected at the start do not enter the game (they would surely be out in round one).
     this.removePlayers(this.players.filter((p) => !p.connected).map((p) => p.id));
     if (this.players.length < GAME_RULES.MIN_PLAYERS) return { ok: false, error: 'NOT_ENOUGH_PLAYERS' };
     this.clearLobbyTimers();
@@ -263,7 +263,7 @@ export class Game {
   answer(playerId: string, questionId: string, choice: number): Result<{ correct: boolean }> {
     if (this.phase !== 'playing' || playerId !== this.holderId) return { ok: false, error: 'NOT_YOUR_TURN' };
     if (this.holderStep !== 'answering' || !this.currentQuestion) return { ok: false, error: 'WRONG_STEP' };
-    // Dupli klik ili zakasneo odgovor na prethodno pitanje — ignoriši, ne kažnjavaj.
+    // A double click or a late answer to the previous question: ignore it, do not punish it.
     if (questionId !== this.currentQuestion.id) return { ok: false, error: 'STALE_QUESTION' };
 
     const correct = choice === this.currentQuestion.answer;
@@ -289,9 +289,9 @@ export class Game {
   }
 
   /**
-   * Kome holder sme da baci: bilo kom živom igraču osim sebe, ako je povezan (sme i nazad).
-   * Holder nikad ne sme ostati bez mete (to bi bila sigurna eksplozija bez njegove krivice):
-   * ako niko drugi nije povezan, sme bilo kome živom.
+   * Who the holder may throw to: any other living player who is connected (throwing back is allowed).
+   * The holder must never be left without a target (that would be a certain explosion through no fault of theirs):
+   * if nobody else is connected, any living player is allowed.
    */
   validTargets(): string[] {
     const others = this.alivePlayers().filter((p) => p.id !== this.holderId);
@@ -307,7 +307,7 @@ export class Game {
     this.cracking = false;
     const holder = this.pick(alive);
 
-    // Skriveni fitilj: trajanje i pragovi vrućine su nasumični i nikad se ne šalju klijentima.
+    // Hidden fuse: its duration and the heat thresholds are random and never sent to clients.
     const fuse = Math.round(this.t.FUSE_MIN_MS + this.random() * (this.t.FUSE_MAX_MS - this.t.FUSE_MIN_MS));
     GAME_RULES.HEAT_AT.forEach((share, i) => {
       const at = share + (this.random() * 2 - 1) * GAME_RULES.HEAT_JITTER;
@@ -331,14 +331,14 @@ export class Game {
     this.listener.stateChanged();
   }
 
-  /** Krompirić dobija igrač: brojač grešaka kreće od nule, dobija pitanje sa rokom. */
+  /** A player receives the potato: the miss counter starts from zero and they get a question with a deadline. */
   private giveTo(playerId: string): void {
     this.holderId = playerId;
     this.wrongStreak = 0;
     this.giveQuestion(playerId);
   }
 
-  /** Postavlja novo pitanje holderu (sa rokom ANSWER_MS) i šalje mu ga. */
+  /** Gives the holder a new question (with an ANSWER_MS deadline) and sends it. */
   private giveQuestion(playerId: string): void {
     this.holderStep = 'answering';
     this.currentQuestion = this.nextQuestion();
@@ -350,7 +350,7 @@ export class Game {
     if (this.phase === 'playing' && this.holderId && this.holderStep === 'answering') this.miss('timeout');
   }
 
-  /** Pogrešan odgovor ili istekao rok: novo pitanje, ili ispadanje posle MAX_WRONG zaredom. */
+  /** Wrong answer or timeout: a new question, or out after MAX_WRONG in a row. */
   private miss(reason: 'wrong' | 'timeout'): void {
     const id = this.holderId;
     if (!id) return;
@@ -364,7 +364,7 @@ export class Game {
     this.listener.stateChanged();
   }
 
-  /** Holder nije bacio za THROW_MS: server baca nasumičnoj validnoj meti. */
+  /** The holder did not throw within THROW_MS: the server throws to a random valid target. */
   private autoThrow(): void {
     if (this.phase !== 'playing' || !this.holderId || this.holderStep !== 'throwing') return;
     const targets = this.validTargets();
@@ -379,7 +379,7 @@ export class Game {
     this.listener.stateChanged();
   }
 
-  /** MAX_WRONG grešaka zaredom: igrač ispada, fitilj gori dalje, krompirić posle pauze ide nasumičnom živom. */
+  /** MAX_WRONG misses in a row: the player is out, the fuse keeps burning, and after a pause the potato goes to a random living player. */
   private eliminateForWrong(playerId: string): void {
     const p = this.findPlayer(playerId);
     if (p) p.alive = false;
@@ -407,8 +407,8 @@ export class Game {
   }
 
   private explode(): void {
-    // Retko: fitilj je izgoreo dok je krompirić "u vazduhu" posle ispadanja zbog grešaka.
-    // Sledeći holder dobija bar ANSWER_MS pre eksplozije.
+    // Rare: the fuse burned out while the potato was "in the air" after someone was out for wrong answers.
+    // The next holder gets at least ANSWER_MS before the explosion.
     if (!this.holderId) {
       this.addRoundTimer(() => this.explode(), this.t.PASS_AFTER_ELIMINATION_MS + this.t.ANSWER_MS);
       return;
@@ -451,12 +451,12 @@ export class Game {
     this.listener.finished(this.players.map((p) => ({ name: p.name, score: p.score, won: p.id === w?.id })));
   }
 
-  /** Nasumično pitanje koje se još nije pojavilo u partiji; kad ponestane, kreće ispočetka. */
+  /** A random question not yet asked in this game; when they run out, start over. */
   private nextQuestion(): Question {
     let pool = this.questions.filter((q) => !this.usedQuestionIds.has(q.id));
     if (pool.length === 0) {
       this.usedQuestionIds.clear();
-      // Ne daj isto pitanje dva puta zaredom ni posle resetovanja.
+      // Do not ask the same question twice in a row, not even after starting over.
       pool = this.questions.filter((q) => q.id !== this.lastQuestionId);
       if (pool.length === 0) pool = this.questions;
     }
@@ -466,7 +466,7 @@ export class Game {
     return q;
   }
 
-  // ───────────────────────── Stanje ─────────────────────────
+  // ───────────────────────── State ─────────────────────────
 
   getPublicState(): PublicGameState {
     return {
@@ -487,7 +487,7 @@ export class Game {
     };
   }
 
-  /** Pitanje koje holder trenutno vidi (za ponovno slanje posle reconnecta). */
+  /** The question the holder currently sees (to send it again after a reconnect). */
   getQuestionFor(playerId: string): QuestionDTO | null {
     if (playerId !== this.holderId || this.holderStep !== 'answering' || !this.currentQuestion) return null;
     return toDTO(this.currentQuestion);
@@ -499,7 +499,7 @@ export class Game {
     this.clearLobbyTimers();
   }
 
-  // ───────────────────────── Pomoćne ─────────────────────────
+  // ───────────────────────── Helpers ─────────────────────────
 
   private findPlayer(id: string): Player | undefined {
     return this.players.find((p) => p.id === id);
@@ -516,11 +516,11 @@ export class Game {
 
   private pick<T>(items: readonly T[]): T {
     const item = items[Math.floor(this.random() * items.length)];
-    if (item === undefined) throw new Error('pick() iz praznog niza');
+    if (item === undefined) throw new Error('pick() from an empty array');
     return item;
   }
 
-  /** 4 znaka bez onih koji se lako pomešaju (0/O, 1/I/L). */
+  /** 4 characters without those that are easy to mix up (0/O, 1/I/L). */
   private makeWinCode(): string {
     const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     return Array.from({ length: 4 }, () => this.pick([...alphabet])).join('');
@@ -539,7 +539,7 @@ export class Game {
     this.roundTimers.clear();
   }
 
-  /** Pokreće rok za trenutni korak holdera (stari rok se poništava). */
+  /** Starts the deadline for the holder's current step (cancelling the previous one). */
   private startStep(ms: number, onExpire: () => void): void {
     this.clearStepTimer();
     this.stepMs = ms;

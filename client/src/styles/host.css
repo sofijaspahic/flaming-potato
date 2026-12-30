@@ -1,4 +1,4 @@
-/* Laptop na štandu: veliki, čitljiv sa daljine. */
+/* Laptop screen: large and readable from a distance. */
 html, body { min-height: 100%; background: var(--bg); }
 body { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100vh; }
 body::before {
@@ -50,7 +50,7 @@ code { color: var(--orange); }
 #qr-error { margin: 0; }
 .lobby-right { width: 420px; }
 
-/* Početni ekran */
+/* Home screen */
 #view-home { align-items: flex-start; gap: 40px; }
 .home-join { display: flex; flex-direction: column; align-items: center; text-align: center; width: 240px; }
 .home-lobbies { flex: 1 1 380px; max-width: 460px; }
@@ -107,3 +107,5 @@ body[data-heat="2"] .arena .heat-glow, body[data-heat="3"] .arena .heat-glow { b
 
 .hplayers .score { font: 700 14px var(--mono); color: var(--gray); }
 .hplayers .name + .score { margin-left: auto; }
+.board-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.board-head .btn { height: 30px; padding: 0 14px; font-size: 13px; }

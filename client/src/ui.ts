@@ -1,13 +1,13 @@
-/** Zajednički vizuelni delovi telefona i laptopa: krompir, avatari, eksplozija, poruke, trake. */
+/** Visuals shared by the phone and the laptop: potato, avatars, leaderboard, explosion, messages, bars. */
 import type { LeaderboardEntry } from '../../shared/events';
 import { GAME_RULES } from '../../shared/events';
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
-/** "three wrong answers" — prati GAME_RULES.MAX_WRONG, da tekst ne zastari kad se pravilo promeni. */
+/** "three wrong answers": follows GAME_RULES.MAX_WRONG, so the text stays right when the rule changes. */
 export const WRONG_ANSWERS_TEXT = `${NUMBER_WORDS[GAME_RULES.MAX_WRONG] ?? GAME_RULES.MAX_WRONG} wrong answers`;
 
-/** Isto, sa velikim početnim slovom: "Three wrong answers". */
+/** The same, capitalized: "Three wrong answers". */
 export const WRONG_ANSWERS_TITLE = WRONG_ANSWERS_TEXT[0]!.toUpperCase() + WRONG_ANSWERS_TEXT.slice(1);
 
 export const $ =<T extends HTMLElement = HTMLElement>(id: string): T => {
@@ -16,7 +16,7 @@ export const $ =<T extends HTMLElement = HTMLElement>(id: string): T => {
   return el as T;
 };
 
-/** Deljeni SVG gradijenti — ubacuju se jednom u <body>. g-frame menja boju po fazi vrućine (CSS). */
+/** Shared SVG gradients, inserted once into <body>. g-frame changes color with the heat stage (CSS). */
 export const SVG_DEFS = `
 <svg class="defs" aria-hidden="true"><defs>
   <linearGradient id="g-frame" x1="0" y1="0" x2="1" y2="1">
@@ -39,7 +39,7 @@ export const SVG_DEFS = `
   </linearGradient>
 </defs></svg>`;
 
-/** Živi krompir: faze vrućine se crtaju CSS-om preko body[data-heat] i body.cracking. */
+/** The live potato: heat stages are drawn by CSS through body[data-heat] and body.cracking. */
 export const POTATO_SVG = `
 <svg viewBox="0 0 120 150" aria-hidden="true">
   <ellipse class="p-glow" cx="60" cy="84" rx="50" ry="48"/>
@@ -72,7 +72,7 @@ export const POTATO_SVG = `
   </g>
 </svg>`;
 
-/** Statični krompiri za kraj: izgoreo (X oči, pukotine, dim) i srećan (pobednik). */
+/** Static potatoes for the end: burned (X eyes, cracks, smoke) and happy (winner). */
 export function staticPotato(mode: 'burned' | 'happy'): string {
   const burned = mode === 'burned';
   const flame = burned
@@ -90,7 +90,7 @@ export function staticPotato(mode: 'burned' | 'happy'): string {
     <g fill="none">${face}</g></svg>`;
 }
 
-/** Ubacuje SVG defs i crta sve krompire (.potato = živi, .potato[data-static] = statični). */
+/** Inserts the SVG defs and draws all potatoes (.potato = live, .potato[data-static] = static). */
 export function mountPotatoes(): void {
   document.body.insertAdjacentHTML('afterbegin', SVG_DEFS);
   document.querySelectorAll<HTMLElement>('.potato').forEach((el) => {
@@ -99,7 +99,7 @@ export function mountPotatoes(): void {
   });
 }
 
-/** Faze vrućine iz stanja servera → CSS. */
+/** Heat stages from the server state → CSS. */
 export function setHeat(heat: number, cracking: boolean): void {
   document.body.dataset.heat = String(heat);
   document.body.classList.toggle('cracking', cracking);
@@ -120,9 +120,9 @@ export function avatar(name: string, size?: number): HTMLSpanElement {
   return el;
 }
 
-// ───────────────────────── Rang-lista ─────────────────────────
+// ───────────────────────── Leaderboard ─────────────────────────
 
-/** Crta rang-listu; `highlight` je nadimak koji se ističe (na telefonu: moj). */
+/** Draws the leaderboard; `highlight` is the nickname to emphasize (on a phone: mine). */
 export function renderLeaderboard(el: HTMLElement, entries: LeaderboardEntry[], highlight = ''): void {
   const span = (className: string, textContent: string) => Object.assign(document.createElement('span'), { className, textContent });
   if (entries.length === 0) {
@@ -146,9 +146,9 @@ export function renderLeaderboard(el: HTMLElement, entries: LeaderboardEntry[], 
   );
 }
 
-// ───────────────────────── Tanka traka za rok ─────────────────────────
+// ───────────────────────── Thin deadline bar ─────────────────────────
 
-/** Traka se crta prema roku (lokalno vreme), pa ponovno iscrtavanje ne resetuje vreme. */
+/** The bar follows the deadline (local time), so rendering again does not reset it. */
 export function runBar(el: HTMLElement, total: number, deadlineLocal: number): void {
   const fill = el.firstElementChild as HTMLElement | null;
   if (!fill) return;
@@ -162,7 +162,7 @@ export function freezeBar(el: HTMLElement): void {
   if (fill) fill.style.animationPlayState = 'paused';
 }
 
-// ───────────────────────── Poruka ─────────────────────────
+// ───────────────────────── Message ─────────────────────────
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 export function toast(msg: string): void {
@@ -177,7 +177,7 @@ export function vibrate(pattern: number | number[]): void {
   if (navigator.vibrate) navigator.vibrate(pattern);
 }
 
-// ───────────────────────── Eksplozija ─────────────────────────
+// ───────────────────────── Explosion ─────────────────────────
 
 const BURST_SVG = (() => {
   const pts: string[] = [];
@@ -195,7 +195,7 @@ const BURST_SVG = (() => {
   </svg>`;
 })();
 
-/** Ubacuje elemente za eksploziju i poruke (jednom po stranici). */
+/** Inserts the elements for explosions and messages (once per page). */
 export function mountOverlays(): void {
   document.body.insertAdjacentHTML(
     'beforeend',
@@ -205,7 +205,7 @@ export function mountOverlays(): void {
   );
 }
 
-/** Eksplozija preko celog ekrana: blesak, talasi, krhotine, varnice, dim. kind 'wrong' = ispadanje zbog grešaka. */
+/** Full-screen explosion: flash, rings, shards, sparks, smoke. kind 'wrong' = out because of wrong answers. */
 export function showBoom(text: string, kind: 'boom' | 'wrong' = 'boom'): void {
   const boom = $('boom');
   boom.dataset.kind = kind;
@@ -227,7 +227,7 @@ export function showBoom(text: string, kind: 'boom' | 'wrong' = 'boom'): void {
   $('boom-text').textContent = text;
   boom.classList.remove('on');
   document.body.classList.remove('shaking');
-  void boom.offsetWidth; // restart CSS animacija
+  void boom.offsetWidth; // restart the CSS animations
   boom.classList.add('on');
   document.body.classList.add('shaking');
   setTimeout(() => {

@@ -1,10 +1,11 @@
-// Flaming Potato: ekran laptopa na štandu (/host?key=...). Pravi lobije, pokreće partije i prikazuje rang-listu.
-// Laptop prati jedan lobi odjednom; ostali za to vreme igraju dalje.
+// Flaming Potato: laptop screen (/host?key=...). Creates lobbies, starts games and shows the leaderboard.
+// The laptop watches one lobby at a time; the others keep playing in the meantime.
 import './styles/base.css';
 import './styles/host.css';
 import QRCode from 'qrcode';
 import { GAME_RULES, type LobbyState, type LobbySummary, type PublicPlayer } from '../../shared/events';
 import { connect, ServerClock, store } from './net';
+import { sound } from './sound';
 import { $, avatar, mountOverlays, mountPotatoes, renderLeaderboard, runBar, setHeat, showBoom, toast, WRONG_ANSWERS_TEXT } from './ui';
 
 mountPotatoes();
@@ -14,20 +15,17 @@ const hostKey = new URLSearchParams(location.search).get('key') ?? '';
 const clock = new ServerClock();
 let S: LobbyState | null = null;
 let lobbies: LobbySummary[] = [];
-/** Kod lobija koji laptop prati; null = početni ekran. Pamti se da osvežavanje stranice vrati isti lobi. */
+/** Code of the lobby being watched; null = home screen. Remembered so that a page refresh returns to it. */
 let current: string | null = store.get('vk.hostLobby');
 let stepKey = '';
-let qrUrl = '';
 
-function renderJoinQr(): void {
-  const joinUrl = new URL('/', location.origin).href;
-  if (joinUrl === qrUrl) return;
-  qrUrl = joinUrl;
-
-  document.querySelectorAll<HTMLCanvasElement>('.join-qr').forEach((canvas) => {
-    QRCode.toCanvas(canvas, joinUrl, { width: 184, margin: 1, color: { dark: '#19191C', light: '#FFFFFF' } }).catch(() => {
-      $('qr-error').textContent = `Could not create the QR code. Open ${joinUrl} on your phone.`;
-    });
+/** Draws a QR code, unless the canvas already shows that address. */
+function drawQr(canvasId: string, url: string): void {
+  const canvas = $<HTMLCanvasElement>(canvasId);
+  if (canvas.dataset.url === url) return;
+  canvas.dataset.url = url;
+  QRCode.toCanvas(canvas, url, { width: 184, margin: 1, color: { dark: '#19191C', light: '#FFFFFF' } }).catch(() => {
+    $('qr-error').textContent = `Could not create the QR code. Open ${url} on your phone.`;
   });
 }
 
@@ -69,8 +67,9 @@ function playerRow(p: PublicPlayer, withKick: boolean): HTMLLIElement {
 const STATUS: Record<LobbySummary['phase'], string> = { lobby: 'waiting', playing: 'playing', exploded: 'playing', finished: 'finished' };
 
 function renderHome(): void {
-  renderJoinQr();
+  drawQr('home-qr', new URL('/', location.origin).href);
   setHeat(0, false);
+  sound.stopTicking();
   const list = $('lobbies');
   if (lobbies.length === 0) {
     list.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No lobbies yet. Create one for each group of players.' }));
@@ -108,16 +107,19 @@ async function watch(code: string): Promise<void> {
   store.set('vk.hostLobby', code);
   $('start-error').textContent = '';
   const res = await socket.emitWithAck('host:watch', { code });
-  if (!res.ok && current === code) goHome(); // lobi je u međuvremenu zatvoren
+  if (!res.ok && current === code) goHome(); // the lobby was closed in the meantime
 }
 
 function render(): void {
   if (!S) return;
   setHeat(S.heat, S.cracking);
+  if (S.phase === 'playing') sound.startTicking(S.heat, S.cracking);
+  else sound.stopTicking();
   $('round').textContent = S.round > 0 ? `ROUND ${S.round}` : '';
 
   if (S.phase === 'lobby') {
-    renderJoinQr();
+    // This QR code already contains the lobby code, so the player only types a nickname.
+    drawQr('lobby-qr', new URL(`/?code=${S.code}`, location.origin).href);
     $('join-code').textContent = S.code;
     $('lobby-count').textContent = `${S.players.length}/${GAME_RULES.MAX_PLAYERS}`;
     const list = $('lobby-list');
@@ -133,13 +135,13 @@ function render(): void {
   if (S.phase === 'finished' && S.winner) {
     $('winner-name').textContent = S.winner.name;
     $('winner-code').textContent = S.winner.winCode;
-    // pusti da se eksplozija odigra
+    // let the explosion play first
     const { code } = S;
     setTimeout(() => S?.phase === 'finished' && S.code === code && show('over'), 1600);
     return;
   }
 
-  // Igra u toku (playing / exploded)
+  // Game in progress (playing / exploded)
   const holder = S.players.find((p) => p.id === S?.holderId);
   $('holder-label').textContent = holder ? 'The flame is with' : S.phase === 'exploded' ? 'Next round in a moment' : 'The potato is flying…';
   $('holder-name').textContent = holder?.name ?? '';
@@ -165,7 +167,7 @@ function render(): void {
   show('game');
 }
 
-// ───────────────────────── Konekcija ─────────────────────────
+// ───────────────────────── Connection ─────────────────────────
 
 if (!hostKey) show('key');
 const socket = connect({ role: 'host', hostKey });
@@ -173,7 +175,7 @@ const socket = connect({ role: 'host', hostKey });
 socket.on('connect', () => {
   $('conn').textContent = 'live';
   $('conn').classList.add('on');
-  // I posle prekida veze: server ne pamti koji lobi je laptop pratio.
+  // Also after a lost connection: the server does not remember which lobby the laptop was watching.
   if (current) void watch(current);
   else renderHome();
 });
@@ -204,17 +206,21 @@ socket.on('leaderboard', (entries) => {
 });
 
 socket.on('game:state', (state) => {
-  if (state.code !== current) return; // zakasnelo stanje prethodnog lobija
+  if (state.code !== current) return; // late state from the previous lobby
+  if (S?.phase === 'playing' && state.phase === 'finished') setTimeout(() => sound.win(), 1600); // together with the winner screen
   S = state;
   clock.sync(state.serverNow);
   render();
 });
 
 socket.on('game:eliminated', ({ playerId, reason }) => {
+  if (reason === 'boom') sound.boom();
+  else sound.fail();
   showBoom(reason === 'boom' ? `BOOM! ${nameOf(playerId)} is out!` : `${nameOf(playerId)} is out (${WRONG_ANSWERS_TEXT})`, reason);
 });
 
 socket.on('game:thrown', ({ fromId, toId, auto }) => {
+  sound.throwPotato();
   if (auto) toast(`${nameOf(fromId)} was too slow → ${nameOf(toId)}`);
 });
 
@@ -245,6 +251,21 @@ $('btn-create').addEventListener('click', async () => {
 });
 
 $('btn-home').addEventListener('click', goHome);
+
+function renderSoundButton(): void {
+  $('btn-sound').textContent = `Sound: ${sound.isMuted() ? 'off' : 'on'}`;
+}
+$('btn-sound').addEventListener('click', () => {
+  sound.toggleMuted();
+  renderSoundButton();
+});
+renderSoundButton();
+
+$('btn-clear-board').addEventListener('click', async () => {
+  if (!confirm('Delete all results from the leaderboard? This cannot be undone.')) return;
+  const res = await socket.emitWithAck('host:clear-leaderboard');
+  if (!res.ok) toast(`Could not clear the leaderboard: ${res.error}`);
+});
 
 $('btn-close').addEventListener('click', async () => {
   if (S && S.players.length > 0 && S.phase !== 'finished' && !confirm('Close this lobby and remove its players?')) return;

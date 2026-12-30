@@ -16,23 +16,24 @@
     <span id="round" class="label"></span>
     <span class="spacer"></span>
     <span id="conn" class="conn">connecting…</span>
+    <button id="btn-sound" class="btn ghost" type="button">Sound: on</button>
     <button id="btn-home" class="btn ghost" type="button">All lobbies</button>
     <button id="btn-reset" class="btn ghost" type="button">New game</button>
     <button id="btn-close" class="btn ghost" type="button">Close lobby</button>
   </header>
 
-  <!-- Ključ nedostaje ili je pogrešan -->
+  <!-- The key is missing or wrong -->
   <section id="view-key" class="view">
     <p class="kicker grad-text">HOST</p>
     <h2>Open this page as <code>/host?key=…</code></h2>
     <p class="sub" id="key-msg">The host key is missing.</p>
   </section>
 
-  <!-- Početni ekran: QR, svi lobiji i rang-lista -->
+  <!-- Home screen: QR code, all lobbies and the leaderboard -->
   <section id="view-home" class="view">
     <div class="home-join">
       <p class="kicker grad-text">JOIN ON YOUR PHONE</p>
-      <div class="join-qr-frame"><canvas class="join-qr" role="img" aria-label="QR code to join the game from a phone"></canvas></div>
+      <div class="join-qr-frame"><canvas id="home-qr" class="join-qr" role="img" aria-label="QR code to open the player page on a phone"></canvas></div>
       <p class="sub qr-instruction">Scan, then type a lobby code</p>
     </div>
     <div class="home-lobbies">
@@ -42,19 +43,22 @@
       <p id="create-error" class="error"></p>
     </div>
     <div class="home-board">
-      <h2 class="home-title">Leaderboard</h2>
+      <div class="board-head">
+        <h2 class="home-title">Leaderboard</h2>
+        <button id="btn-clear-board" class="btn ghost" type="button">Clear</button>
+      </div>
       <ol id="board" class="board"></ol>
     </div>
   </section>
 
-  <!-- Lobi -->
+  <!-- Lobby -->
   <section id="view-lobby" class="view">
     <div class="lobby-left">
       <p class="kicker grad-text">JOIN ON YOUR PHONE</p>
       <div class="join-qr-frame">
-        <canvas class="join-qr" role="img" aria-label="QR code to join the game from a phone"></canvas>
+        <canvas id="lobby-qr" class="join-qr" role="img" aria-label="QR code to join this lobby from a phone"></canvas>
       </div>
-      <p class="sub qr-instruction">Scan, then type this code</p>
+      <p class="sub qr-instruction">Scan to join, or type this code</p>
       <p class="join-code" id="join-code"></p>
       <p class="error" id="qr-error" role="status"></p>
       <p class="sub">Landscape · 2–4 players</p>
@@ -68,7 +72,7 @@
     </div>
   </section>
 
-  <!-- Igra -->
+  <!-- Game -->
   <section id="view-game" class="view">
     <div class="arena">
       <div class="heat-glow"></div>
@@ -81,7 +85,7 @@
     <ul id="game-list" class="hplayers cards"></ul>
   </section>
 
-  <!-- Kraj -->
+  <!-- Game over -->
   <section id="view-over" class="view">
     <div class="potato big" data-static="happy" id="over-potato"></div>
     <div>

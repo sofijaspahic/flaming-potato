@@ -4,8 +4,8 @@ import type { ClientToServerEvents, HandshakeAuth, ServerToClientEvents } from '
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 /**
- * Adresa servera: u produkciji ista adresa (undefined).
- * U razvoju: VITE_SERVER_URL iz client/.env.local (npr. Render), ili prazno → Vite proxy na localhost:3000.
+ * Server address: in production the same address (undefined).
+ * In development: VITE_SERVER_URL from client/.env.local (e.g. Render), or empty → Vite proxy to localhost:3000.
  */
 const SERVER_URL = (import.meta.env.VITE_SERVER_URL as string | undefined) || undefined;
 
@@ -13,19 +13,19 @@ export function connect(auth: HandshakeAuth | ((cb: (data: HandshakeAuth) => voi
   return io(SERVER_URL, { auth: auth as never });
 }
 
-/** Razlika između sata servera i telefona (za stepEndsAt). */
+/** Difference between the server clock and this device's clock (for stepEndsAt). */
 export class ServerClock {
   private offset = 0;
   sync(serverNow: number): void {
     this.offset = serverNow - Date.now();
   }
-  /** Lokalno vreme (Date.now) koje odgovara datom serverskom trenutku. */
+  /** Local time (Date.now) that matches a given server time. */
   toLocal(serverTime: number): number {
     return serverTime - this.offset;
   }
 }
 
-/** localStorage može da baci grešku (privatni režim, zaštićen iframe) — koristimo ga oprezno. */
+/** localStorage can throw (private mode, sandboxed iframe), so it is used carefully. */
 export const store = {
   get(k: string): string | null {
     try {
@@ -38,14 +38,14 @@ export const store = {
     try {
       localStorage.setItem(k, v);
     } catch {
-      /* nije dostupno */
+      /* not available */
     }
   },
   remove(k: string): void {
     try {
       localStorage.removeItem(k);
     } catch {
-      /* nije dostupno */
+      /* not available */
     }
   },
 };

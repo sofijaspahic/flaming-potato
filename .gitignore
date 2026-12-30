@@ -1,17 +1,17 @@
-# Zavisnosti
+# Dependencies
 node_modules/
 
-# Build izlaz
+# Build output
 dist/
 build/
 .cache/
 
-# Okruženje i tajne
+# Environment and secrets
 .env
 .env.*
 !.env.example
 
-# Logovi
+# Logs
 logs/
 *.log
 npm-debug.log*
@@ -19,7 +19,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Testovi
+# Tests
 coverage/
 
 # IDE (WebStorm / VS Code)
@@ -27,7 +27,7 @@ coverage/
 .vscode/
 *.iml
 
-# Claude Code lična podešavanja
+# Personal Claude Code settings
 .claude/settings.local.json
 
 # OS

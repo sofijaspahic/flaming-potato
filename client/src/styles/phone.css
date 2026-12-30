@@ -1,4 +1,4 @@
-/* Telefon: prati Figma ekrane (844×390, landscape). Ceo UI je jedan "stage" koji se skalira da stane na ekran. */
+/* Phone: follows the Figma screens (844×390, landscape). The whole UI is one "stage" scaled to fit the screen. */
 html, body { height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
 body {
   background:
@@ -29,7 +29,7 @@ body.shaking #stage { animation: screen-shake .5s; }
 .conn.on::before { background: var(--green); }
 #stage[data-screen="question"] .foot, #stage[data-screen="throw"] .foot { display: none; }
 
-/* ---------- 1. Prijava ---------- */
+/* ---------- 1. Join ---------- */
 #join-potato { left: 52px; top: 36px; width: 100px; }
 .title { position: absolute; left: 48px; top: 160px; margin: 0; font: 800 46px/1 var(--mono); }
 .tagline { left: 48px; top: 272px; width: 360px; font: 400 12px/1.5 var(--mono); color: var(--gray); }
@@ -63,7 +63,7 @@ body.shaking #stage { animation: screen-shake .5s; }
 #join-board { left: 48px; top: 312px; }
 #lobby-leave { left: 48px; top: 318px; }
 
-/* ---------- 2. Lobi + 5. Posmatranje ---------- */
+/* ---------- 2. Lobby + 5. Watching ---------- */
 #lobby-potato, #watch-potato { left: 76px; top: 40px; width: 110px; }
 .big-title { font: 800 38px/1.1 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
 #lobby-title { left: 48px; top: 176px; }
@@ -92,7 +92,7 @@ body.shaking #stage { animation: screen-shake .5s; }
 .watch-label { left: 48px; top: 180px; }
 #holder-name { left: 48px; top: 198px; width: 190px; white-space: nowrap; }
 
-/* ---------- 3. Pitanje ---------- */
+/* ---------- 3. Question ---------- */
 .qbox { left: 32px; top: 20px; width: 780px; height: 104px; border-radius: 20px; --fill: var(--box); }
 .qbox .dots { position: absolute; left: 18px; top: 14px; display: flex; gap: 5px; }
 .qbox .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--pink); }
@@ -142,7 +142,7 @@ body.shaking #stage { animation: screen-shake .5s; }
 .qhint { left: 32px; right: 32px; top: 346px; text-align: center; font: 500 12px var(--sans); color: var(--gray); }
 .qhint.bad { color: var(--pink); font-weight: 600; font-size: 13px; }
 
-/* ---------- 4. Bacanje zamahom ---------- */
+/* ---------- 4. Throwing by flick ---------- */
 #screen-throw, #screen-throw * { touch-action: none; }
 #arc { position: absolute; inset: 0; width: 844px; height: 390px; pointer-events: none; overflow: visible; }
 .arc-guide { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 7; }
@@ -151,23 +151,23 @@ body.shaking #stage { animation: screen-shake .5s; }
 .ttl { left: 32px; top: 22px; font: 800 22px var(--mono); }
 .instr { left: 32px; top: 54px; font: 500 14px var(--sans); color: var(--gray); }
 .target {
-  position: absolute; width: 120px; margin: -30px 0 0 -60px; pointer-events: none; /* klik na igrača ne radi ništa */
+  position: absolute; width: 120px; margin: -30px 0 0 -60px; pointer-events: none; /* tapping a player does nothing */
   display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; font: 600 14px var(--sans);
 }
 .target .avatar { width: 60px; height: 60px; font-size: 25px; transition: box-shadow .2s, transform .2s, opacity .2s; }
-.target.blocked { opacity: .3; } /* nije validna meta (npr. nije povezan) */
+.target.blocked { opacity: .3; } /* not a valid target (e.g. not connected) */
 .target.hot .avatar { transform: scale(1.06); box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px #ff318cb3, 0 0 34px 8px #ff318c55; }
 .target.hot .tname { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .me-av { left: 392px; top: 292px; }
 .me-name { left: 362px; top: 356px; width: 120px; text-align: center; font: 600 13px var(--sans); }
 #throw-potato { left: 397px; top: 222px; width: 50px; z-index: 5; touch-action: none; cursor: grab; }
-#throw-potato::before { content: ''; position: absolute; inset: -28px; border-radius: 50%; } /* veća površina za prst */
+#throw-potato::before { content: ''; position: absolute; inset: -28px; border-radius: 50%; } /* larger touch area */
 #throw-potato.dragging { cursor: grabbing; transition: none; }
 #throw-potato.flying { transition: left .38s cubic-bezier(.25,.7,.35,1), top .38s cubic-bezier(.25,.7,.35,1), transform .38s; transform: scale(.6) rotate(360deg); }
 #throw-potato.snap { transition: left .2s, top .2s; }
 .release { right: 32px; top: 360px; font: 400 11px var(--mono); color: var(--dim); }
 
-/* ---------- 6. Ispao si ---------- */
+/* ---------- 6. You are out ---------- */
 #screen-out .shadow { left: 120px; top: 236px; width: 130px; height: 18px; border-radius: 50%; background: #00000073; }
 #out-potato { left: 110px; top: 72px; width: 150px; }
 .col-right { position: absolute; left: 430px; top: 84px; width: 390px; display: flex; flex-direction: column; }
@@ -179,7 +179,7 @@ body.shaking #stage { animation: screen-shake .5s; }
 .chip { height: 40px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 14px 0 7px; font: 500 13px var(--sans); }
 .chip .avatar { width: 26px; height: 26px; font-size: 11px; }
 
-/* ---------- 7. Kraj igre ---------- */
+/* ---------- 7. Game over ---------- */
 .confetti i { position: absolute; width: 6px; height: 12px; border-radius: 1.5px; animation: fall 2.6s ease-in-out infinite alternate; }
 @keyframes fall { to { translate: 0 6px; rotate: 25deg; } }
 .wglow { left: 40px; top: 44px; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(closest-side, #fc801d59, transparent); }
@@ -195,12 +195,12 @@ body.shaking #stage { animation: screen-shake .5s; }
 .ticket.hidden { display: none; }
 .over-actions { display: flex; gap: 12px; margin-top: 18px; }
 
-/* ---------- 8. Rang-lista ---------- */
+/* ---------- 8. Leaderboard ---------- */
 .board-title { left: 48px; top: 24px; font: 800 30px/1.2 var(--mono); }
 #board-back { right: 48px; top: 22px; }
 #board { left: 48px; right: 48px; top: 76px; bottom: 38px; }
 
-/* ---------- Roze sjaj po ivicama za onog ko drži krompir ---------- */
+/* ---------- Pink glow around the edges for the player holding the potato ---------- */
 #heat { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s; z-index: 4; box-shadow: inset 0 0 90px 6px #ff318c; }
 body.holding[data-heat="0"] #heat { opacity: .2; }
 body.holding[data-heat="1"] #heat { opacity: .35; }
@@ -209,7 +209,7 @@ body.holding[data-heat="3"] #heat { opacity: .8; animation: pulse .2s infinite a
 body.holding.cracking #heat { opacity: 1; animation: pulse .08s infinite alternate; }
 @keyframes pulse { to { opacity: .25; } }
 
-/* ---------- Okreni telefon ---------- */
+/* ---------- Rotate the phone ---------- */
 #rotate { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; text-align: center; background: #19191cf5; color: #fff; font: 600 17px var(--sans); padding: 30px; }
 #rotate .rot-icon { font-size: 54px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; animation: rot 1.6s ease-in-out infinite; }
 @keyframes rot { 50% { transform: rotate(90deg); } }

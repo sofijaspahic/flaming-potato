@@ -1,24 +1,24 @@
 /**
- * Botovi — lažni telefoni SAMO ZA TESTIRANJE. Nisu deo servera ni igre.
- * Povezuju se kao pravi igrači, odgovaraju (ponekad pogrešno) i bacaju krompirić.
+ * Bots: fake phones FOR TESTING ONLY. They are not part of the server or the game.
+ * They connect like real players, answer (sometimes wrong) and throw the potato.
  *
- *   npm run bots -- --code ABCD                    # 3 bota u lobi ABCD na http://localhost:3000
- *   npm run bots -- --code ABCD --count 2          # 2 bota (ti si treći sa telefona)
+ *   npm run bots -- --code ABCD                     # 3 bots join lobby ABCD on http://localhost:3000
+ *   npm run bots -- --code ABCD --count 2           # 2 bots (you are the third, on your phone)
  *   npm run bots -- --code ABCD --url https://YOUR-APP.onrender.com
- *   npm run bots -- --start --key <HOST_KEY>       # sami prave lobi i pokreću partiju
- *   npm run bots -- --start --loop --key <HOST_KEY> # partija za partijom, bez kraja
+ *   npm run bots -- --start --key <HOST_KEY>        # create their own lobby and start the game
+ *   npm run bots -- --start --loop --key <HOST_KEY> # game after game, without end
  *
- * Opcije:
- *   --url <adresa>       server (podrazumevano http://localhost:3000)
- *   --code <kod>         lobi u koji ulaze (obavezno, osim uz --start: tada se pravi nov lobi)
- *   --count <n>          broj botova, 1–4 (podrazumevano 3)
- *   --accuracy <0–1>     koliko često odgovaraju tačno (podrazumevano 0.7)
- *   --speed <x>          množilac brzine; 2 = duplo brže razmišljaju (podrazumevano 1)
- *   --start              kad su svi botovi u lobiju, pokreni partiju (traži --key ili HOST_KEY)
- *   --loop               posle kraja partije sačekaj 8 s, resetuj i kreni ponovo (uz --start)
- *   --key <HOST_KEY>     ključ hosta (ili env HOST_KEY / .env)
+ * Options:
+ *   --url <address>      server (default http://localhost:3000)
+ *   --code <code>        lobby to join (required, except with --start, which creates a new lobby)
+ *   --count <n>          number of bots, 1–4 (default 3)
+ *   --accuracy <0–1>     how often they answer correctly (default 0.7)
+ *   --speed <x>          speed multiplier; 2 = they think twice as fast (default 1)
+ *   --start              start the game once all bots are in the lobby (needs --key or HOST_KEY)
+ *   --loop               8 s after a game ends, reset and start again (with --start)
+ *   --key <HOST_KEY>     host key (or HOST_KEY from the environment / .env)
  *
- * Zaustavljanje: Ctrl+C.
+ * Stop with Ctrl+C.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -46,17 +46,17 @@ const COUNT = Math.min(4, Math.max(1, Number(opt.count)));
 const ACCURACY = Math.min(1, Math.max(0, Number(opt.accuracy)));
 const SPEED = Math.max(0.1, Number(opt.speed));
 if (opt.start && !opt.key) {
-  console.error('--start traži ključ hosta: --key <HOST_KEY> ili HOST_KEY u .env');
+  console.error('--start needs the host key: --key <HOST_KEY> or HOST_KEY in .env');
   process.exit(1);
 }
 
-// Botovi znaju tačne odgovore iz lokalnog questions.json (server ih nikad ne šalje telefonu).
+// Bots know the correct answers from the local questions.json (the server never sends them to a phone).
 const answers = new Map<string, number>(
   (JSON.parse(readFileSync('content/questions.json', 'utf8')) as { id: string; answer: number }[]).map((q) => [q.id, q.answer]),
 );
 
 if (!opt.code && !opt.start) {
-  console.error('Navedi lobi: --code <KOD> (piše na laptopu), ili --start da botovi naprave svoj');
+  console.error('Choose a lobby with --code <CODE> (shown on the laptop), or use --start to create one');
   process.exit(1);
 }
 let lobbyCode = opt.code!;
@@ -73,7 +73,7 @@ class Bot {
   private token: string | undefined;
   private name: string;
   private timer: NodeJS.Timeout | null = null;
-  /** Da ne zakaže bacanje dvaput za isto stanje. */
+  /** So that a throw is not scheduled twice for the same state. */
   private throwScheduled = false;
   private names: Map<string, string> = new Map();
 
@@ -83,20 +83,20 @@ class Bot {
   }
 
   private connect(): ClientSocket {
-    // Token u auth-u se čita pri svakom (ponovnom) povezivanju — kao localStorage na telefonu.
+    // The token in auth is read on every (re)connection, like localStorage on a phone.
     const s: ClientSocket = io(opt.url!, { auth: (cb) => cb({ role: 'player', token: this.token }) });
 
     s.on('connect', () => {
       if (!this.id) void this.join();
     });
-    s.on('connect_error', (e) => log(this.name, `Greška veze: ${e.message}`));
+    s.on('connect_error', (e) => log(this.name, `Connection error: ${e.message}`));
     s.on('player:question', (q) => this.onQuestion(q));
     s.on('player:missed', ({ reason }) => {
-      if (reason === 'timeout') log(this.name, 'Istekao rok za odgovor');
+      if (reason === 'timeout') log(this.name, 'Ran out of time to answer');
     });
     s.on('game:state', (st) => this.onState(st));
     s.on('player:removed', () => {
-      log(this.name, 'Izbačen (reset) — vraćam se u lobi');
+      log(this.name, 'Removed (reset), joining again');
       this.id = null;
       this.token = undefined;
       this.cancel();
@@ -110,15 +110,15 @@ class Bot {
     if (res.ok) {
       this.id = res.playerId;
       this.token = res.token;
-      log(this.name, 'U lobiju');
+      log(this.name, 'In the lobby');
     } else if (res.error === 'NAME_TAKEN' && attempt < 5) {
       this.name = `${this.baseName}-${Math.floor(Math.random() * 100)}`;
       return this.join(attempt + 1);
     } else if (res.error === 'GAME_IN_PROGRESS') {
-      log(this.name, 'Partija je u toku — probaću ponovo za 5 s');
+      log(this.name, 'A game is running, trying again in 5 s');
       setTimeout(() => void this.join(attempt), 5000);
     } else {
-      log(this.name, `Prijava odbijena: ${res.error}`);
+      log(this.name, `Could not join: ${res.error}`);
     }
   }
 
@@ -129,8 +129,8 @@ class Bot {
     const choice = knows ? correctIdx : pick([0, 1, 2, 3].filter((i) => i !== correctIdx));
     this.timer = setTimeout(async () => {
       const res = await this.socket.emitWithAck('player:answer', { questionId: q.id, choice });
-      if (res.ok) log(this.name, res.correct ? `Tačno: ${q.text}` : `Pogrešno: ${q.text}`);
-    }, rand(1200, 4600)); // rok je GAME_RULES.ANSWER_MS (9 s); spori botovi (--speed < 1) ponekad zakasne
+      if (res.ok) log(this.name, res.correct ? `Correct: ${q.text}` : `Wrong: ${q.text}`);
+    }, rand(1200, 4600)); // the deadline is GAME_RULES.ANSWER_MS (9 s); slow bots (--speed < 1) are sometimes late
   }
 
   private onState(st: PublicGameState): void {
@@ -139,9 +139,9 @@ class Bot {
 
     if (!myTurnToThrow) {
       this.throwScheduled = false;
-      // Više ne drži krompirić (eksplozija, kraj) — otkaži zakazani odgovor.
+      // No longer holding the potato (explosion, end): cancel the scheduled answer.
       if (st.holderId !== this.id) this.cancel();
-      if (st.phase === 'finished' && st.winner?.playerId === this.id) log(this.name, `POBEDA! kod: ${st.winner.winCode}`);
+      if (st.phase === 'finished' && st.winner?.playerId === this.id) log(this.name, `WON! Code: ${st.winner.winCode}`);
       return;
     }
     if (this.throwScheduled || st.validTargets.length === 0) return;
@@ -149,9 +149,9 @@ class Bot {
     this.timer = setTimeout(async () => {
       const target = pick(st.validTargets);
       const res = await this.socket.emitWithAck('player:throw', { targetId: target });
-      if (res.ok) log(this.name, `Bacio krompir na ${this.names.get(target) ?? target}`);
+      if (res.ok) log(this.name, `Threw the potato to ${this.names.get(target) ?? target}`);
       else this.throwScheduled = false;
-    }, rand(500, 1800)); // rok za bacanje je 3 s (GAME_RULES.THROW_MS)
+    }, rand(500, 1800)); // the throw deadline is 3 s (GAME_RULES.THROW_MS)
   }
 
   private cancel(): void {
@@ -165,7 +165,7 @@ class Bot {
   }
 }
 
-// ───────────────────────── Host (opciono) ─────────────────────────
+// ───────────────────────── Host (optional) ─────────────────────────
 
 function runHost(onReady: () => void): ClientSocket {
   const host: ClientSocket = io(opt.url!, { auth: { role: 'host', hostKey: opt.key! } });
@@ -173,24 +173,24 @@ function runHost(onReady: () => void): ClientSocket {
   let resetting = false;
   const names = new Map<string, string>();
 
-  host.on('connect_error', (e) => log('HOST', `Greška: ${e.message === 'UNAUTHORIZED' ? 'pogrešan HOST_KEY' : e.message}`));
+  host.on('connect_error', (e) => log('HOST', `Error: ${e.message === 'UNAUTHORIZED' ? 'wrong HOST_KEY' : e.message}`));
   host.on('game:eliminated', ({ playerId, round, reason }) =>
-    log('HOST', `Runda ${round}: ispao ${names.get(playerId) ?? playerId} (${reason === 'boom' ? 'eksplozija' : `${GAME_RULES.MAX_WRONG} greške`})`),
+    log('HOST', `Round ${round}: out: ${names.get(playerId) ?? playerId} (${reason === 'boom' ? 'explosion' : `${GAME_RULES.MAX_WRONG} misses`})`),
   );
   host.on('game:thrown', ({ fromId, toId, auto }) => {
-    if (auto) log('HOST', `Istekao rok: ${names.get(fromId) ?? fromId} nije bacio na vreme → ${names.get(toId) ?? toId}`);
+    if (auto) log('HOST', `Timeout: ${names.get(fromId) ?? fromId} did not throw in time → ${names.get(toId) ?? toId}`);
   });
-  // Pri svakom povezivanju: napravi lobi ako ga nema, pa ga prati.
+  // On every connection: create a lobby if there is none, then watch it.
   host.on('connect', async () => {
     if (!lobbyCode) {
       const res = await host.emitWithAck('host:create');
-      if (!res.ok) return log('HOST', `lobi nije napravljen: ${res.error}`);
+      if (!res.ok) return log('HOST', `could not create a lobby: ${res.error}`);
       lobbyCode = res.code;
-      log('HOST', `Lobi ${lobbyCode}`);
+      log('HOST', `Lobby ${lobbyCode}`);
     }
     const res = await host.emitWithAck('host:watch', { code: lobbyCode });
     if (res.ok) onReady();
-    else log('HOST', `lobi ${lobbyCode}: ${res.error}`);
+    else log('HOST', `lobby ${lobbyCode}: ${res.error}`);
   });
   host.on('game:state', async (st) => {
     for (const p of st.players) names.set(p.id, p.name);
@@ -198,11 +198,11 @@ function runHost(onReady: () => void): ClientSocket {
       starting = true;
       log('HOST', `Start (${st.players.map((p) => p.name).join(', ')})`);
       const res = await host.emitWithAck('host:start', { code: lobbyCode });
-      if (!res.ok) log('HOST', `start odbijen: ${res.error}`);
+      if (!res.ok) log('HOST', `could not start: ${res.error}`);
       starting = false;
     }
     if (st.phase === 'finished' && st.winner) {
-      log('HOST', `Pobednik: ${st.winner.name} (${st.winner.winCode})`);
+      log('HOST', `Winner: ${st.winner.name} (${st.winner.winCode})`);
       if (opt.loop && !resetting) {
         resetting = true;
         setTimeout(async () => {
@@ -217,7 +217,7 @@ function runHost(onReady: () => void): ClientSocket {
 
 // ───────────────────────── Main ─────────────────────────
 
-log('BOTS', `${COUNT} bota → ${opt.url}  (tačnost ${ACCURACY * 100}%, brzina ×${SPEED})`);
+log('BOTS', `${COUNT} bots → ${opt.url}  (accuracy ${ACCURACY * 100}%, speed ×${SPEED})`);
 const bots: Bot[] = [];
 const startBots = () => {
   if (bots.length === 0) for (let i = 1; i <= COUNT; i++) bots.push(new Bot(`Bot ${i}`));
@@ -226,7 +226,7 @@ const host = opt.start ? runHost(startBots) : null;
 if (!host) startBots();
 
 process.on('SIGINT', () => {
-  log('BOTS', 'gasim botove');
+  log('BOTS', 'stopping the bots');
   bots.forEach((b) => b.close());
   host?.close();
   process.exit(0);

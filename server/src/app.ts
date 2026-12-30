@@ -13,22 +13,22 @@ import {
   type ServerToClientEvents,
 } from '../../shared/events.js';
 import { Game, type GameOptions } from './game/Game.js';
-import { Leaderboard } from './leaderboard.js';
+import { Leaderboard, type LeaderboardStore } from './leaderboard.js';
 import type { Question } from './questions.js';
 
 /**
- * Sklapa ceo server (HTTP + Socket.IO + igra), ali ga NE pokreće — to radi index.ts.
- * Odvojeno da bi testovi mogli da podignu pravi server na nasumičnom portu.
+ * Assembles the whole server (HTTP + Socket.IO + games) but does NOT start it; index.ts does that.
+ * Kept separate so tests can run a real server on a random port.
  */
 
 interface SocketData {
   role: 'host' | 'player';
   playerId: string | null;
-  /** Kod lobija u kome je igrač (laptop: uvek null). */
+  /** Code of the lobby the player is in (always null for the laptop). */
   code: string | null;
 }
 
-/** Jedan lobi = jedna nezavisna partija sa svojim kodom. */
+/** One lobby = one independent game with its own code. */
 export interface Lobby {
   code: string;
   game: Game;
@@ -39,9 +39,11 @@ export type GameIO = Server<ClientToServerEvents, ServerToClientEvents, Record<s
 export interface AppOptions {
   hostKey: string;
   questions: Question[];
-  /** Folder sa buildovanim frontendom; ako ne postoji, '/' vraća poruku da frontend nije buildovan. */
+  /** Folder with the built client; if it does not exist, '/' says that the client has not been built. */
   clientDist?: string;
-  /** Prosleđuje se igri (npr. kraći lobi tajmer u testovima). */
+  /** Permanent storage for the leaderboard; without it, a restart clears the list. */
+  leaderboardStore?: LeaderboardStore;
+  /** Passed on to every game (e.g. a shorter lobby timer in tests). */
   gameOptions?: Pick<GameOptions, 'clock' | 'random' | 'lobbyDisconnectMs' | 'timings'>;
 }
 
@@ -50,14 +52,14 @@ export interface GameServer {
   io: GameIO;
   lobbies: ReadonlyMap<string, Lobby>;
   createLobby(): Lobby;
-  /** Gasi tajmere svih partija (za testove). */
+  /** Stops the timers of all games (for tests). */
   dispose(): void;
 }
 
-/** Bez samoglasnika (da kod ne ispadne neka reč) i bez znakova koji se mešaju (0/O, 1/I/L). */
+/** No vowels (so a code never spells a word) and no characters that are easy to mix up (0/O, 1/I/L). */
 const CODE_ALPHABET = 'BCDFGHJKMNPQRSTVWXYZ23456789';
 
-/** Adrese sa kojih frontend u razvoju sme da se poveže: localhost i lokalna mreža (bilo koji port). */
+/** Origins the client may connect from during development: localhost and the local network (any port). */
 export const DEV_ORIGINS = [
   /^http:\/\/localhost(:\d+)?$/,
   /^http:\/\/127\.0\.0\.1(:\d+)?$/,
@@ -66,22 +68,22 @@ export const DEV_ORIGINS = [
 ];
 
 /**
- * Socket sobe: 'host' = laptop(ovi), 'lobby:<kod>' = igrači lobija i laptop koji ga prati,
- * 'player:<id>' = telefon(i) konkretnog igrača.
+ * Socket rooms: 'host' = laptop(s), 'lobby:<code>' = players of a lobby and the laptop watching it,
+ * 'player:<id>' = phone(s) of one player.
  */
 const lobbyRoom = (code: string) => `lobby:${code}`;
 const playerRoom = (id: string) => `player:${id}`;
 
 /**
- * Omotač za handlere: loš payload sa klijenta ili bug u logici ne sme da obori server usred partije.
- * Ako klijent nije poslao ack funkciju, odgovor se tiho preskače.
+ * Wrapper for handlers: a bad payload or a bug in the logic must not crash the server in the middle of a game.
+ * If the client did not send an ack function, the reply is silently skipped.
  */
 function safe<A extends unknown[]>(name: string, fn: (...args: A) => void) {
   return (...args: A) => {
     try {
       fn(...args);
     } catch (err) {
-      console.error(`Greška u handleru '${name}':`, err);
+      console.error(`Error in handler '${name}':`, err);
       const ack = args.at(-1);
       if (typeof ack === 'function') ack({ ok: false, error: 'SERVER_ERROR' });
     }
@@ -102,24 +104,27 @@ export function createGameServer(opts: AppOptions): GameServer {
     app.get('/host', (_req, res) => res.sendFile(resolve(dist, 'host.html')));
   } else {
     app.get('/', (_req, res) => {
-      res.type('text').send('Server radi. Frontend još nije buildovan (client/dist ne postoji).');
+      res.type('text').send('The server is running. The client has not been built yet (client/dist does not exist).');
     });
   }
 
   const httpServer = createServer(app);
   const io: GameIO = new Server(httpServer, {
-    // Telefoni često kratko gube vezu (zaključan ekran, prelazak između Wi-Fi i 4G).
+    // Phones often lose the connection briefly (locked screen, switching between Wi-Fi and mobile data).
     pingInterval: 5_000,
     pingTimeout: 5_000,
-    // Frontend u razvoju (npr. Vite na localhost:5173 ili telefon na istoj Wi-Fi mreži)
-    // sme da se poveže direktno na ovaj server. U produkciji je frontend na istoj adresi pa CORS nije potreban.
+    // During development the client (e.g. Vite on localhost:5173, or a phone on the same Wi-Fi)
+    // may connect directly to this server. In production it is served from the same address, so CORS is not needed.
     cors: { origin: DEV_ORIGINS },
   });
 
-  // ───────────────────────── Lobiji i rang-lista ─────────────────────────
+  // ───────────────────────── Lobbies and leaderboard ─────────────────────────
 
   const lobbies = new Map<string, Lobby>();
-  const leaderboard = new Leaderboard();
+  const leaderboard = new Leaderboard({
+    store: opts.leaderboardStore,
+    onChange: () => io.emit('leaderboard', topPlayers()),
+  });
 
   const findLobby = (code: unknown) => (typeof code === 'string' ? lobbies.get(code.trim().toUpperCase()) : undefined);
   const stateOf = (lobby: Lobby): LobbyState => ({ ...lobby.game.getPublicState(), code: lobby.code });
@@ -159,10 +164,7 @@ export function createGameServer(opts: AppOptions): GameServer {
             if (s.data.playerId === playerId) Object.assign(s.data, { playerId: null, code: null });
           }
         },
-        finished: (results) => {
-          leaderboard.record(results);
-          io.emit('leaderboard', topPlayers());
-        },
+        finished: (results) => leaderboard.record(results),
       },
     });
     const lobby = { code, game };
@@ -172,13 +174,13 @@ export function createGameServer(opts: AppOptions): GameServer {
   }
 
   function closeLobby(lobby: Lobby): void {
-    lobby.game.reset(); // obaveštava igrače i gasi tajmere
+    lobby.game.reset(); // notifies the players and stops the timers
     lobbies.delete(lobby.code);
     io.in(lobbyRoom(lobby.code)).socketsLeave(lobbyRoom(lobby.code));
     io.to('host').emit('host:lobbies', summaries());
   }
 
-  // ───────────────────────── Autentikacija ─────────────────────────
+  // ───────────────────────── Authentication ─────────────────────────
 
   io.use((socket, next) => {
     const auth = (socket.handshake.auth ?? {}) as Partial<HandshakeAuth>;
@@ -196,7 +198,7 @@ export function createGameServer(opts: AppOptions): GameServer {
     next();
   });
 
-  // ───────────────────────── Događaji ─────────────────────────
+  // ───────────────────────── Events ─────────────────────────
 
   function registerHost(socket: GameSocket): void {
     socket.join('host');
@@ -248,11 +250,19 @@ export function createGameServer(opts: AppOptions): GameServer {
       ),
     );
 
+    socket.on(
+      'host:clear-leaderboard',
+      safe('host:clear-leaderboard', (ack) => {
+        leaderboard.clear();
+        ack({ ok: true });
+      }),
+    );
+
     socket.emit('host:lobbies', summaries());
   }
 
   function registerPlayer(socket: GameSocket): void {
-    /** Igra i id igrača za ovaj telefon, ili null ako nije ni u jednom lobiju. */
+    /** The game and player id for this phone, or null if it is not in any lobby. */
     const session = () => {
       const { code, playerId } = socket.data;
       const lobby = findLobby(code);
@@ -263,19 +273,19 @@ export function createGameServer(opts: AppOptions): GameServer {
       socket.join([playerRoom(playerId), lobbyRoom(lobby.code)]);
     };
 
-    // Povratak posle prekida veze (važeći token iz handshake-a).
+    // Coming back after a lost connection (valid token from the handshake).
     const back = session();
     if (back) {
       enter(back.lobby, back.id);
-      // Ako je igrač bio odsutan, setConnected sam ponovo šalje pitanje (celoj sobi igrača).
-      // Ako je već bio povezan (drugi tab), pošalji pitanje samo ovom socketu.
+      // If the player was away, setConnected sends the question again (to all of the player's sockets).
+      // If they were already connected (another tab), send the question to this socket only.
       if (!back.game.setConnected(back.id, true)) {
         const q = back.game.getQuestionFor(back.id);
         if (q) socket.emit('player:question', q);
       }
       socket.emit('game:state', stateOf(back.lobby));
     } else if ((socket.handshake.auth as { token?: unknown } | undefined)?.token) {
-      socket.emit('player:removed'); // stari token: lobi je zatvoren ili je server restartovan
+      socket.emit('player:removed'); // old token: the lobby was closed or the server restarted
     }
 
     socket.on(
@@ -316,7 +326,7 @@ export function createGameServer(opts: AppOptions): GameServer {
     socket.on('disconnect', () => {
       const s = session();
       if (!s) return;
-      // Isti igrač može imati više tabova — označi ga kao odsutnog tek kad nema nijedan socket.
+      // A player can have several tabs open; mark them as away only when no socket is left.
       const stillConnected = (io.sockets.adapter.rooms.get(playerRoom(s.id))?.size ?? 0) > 0;
       if (!stillConnected) s.game.setConnected(s.id, false);
     });
@@ -328,6 +338,9 @@ export function createGameServer(opts: AppOptions): GameServer {
     socket.emit('leaderboard', topPlayers());
   });
 
-  const dispose = () => lobbies.forEach(({ game }) => game.dispose());
+  const dispose = () => {
+    lobbies.forEach(({ game }) => game.dispose());
+    leaderboard.close();
+  };
   return { httpServer, io, lobbies, createLobby, dispose };
 }

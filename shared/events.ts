@@ -1,90 +1,90 @@
 /**
- * UGOVOR između servera i klijenata (laptop + telefon).
+ * CONTRACT between the server and the clients (laptop + phone).
  *
- * Ovaj fajl je jedini izvor istine za socket događaje i tipove.
- * Menja se SAMO uz dogovor sva tri člana tima — vidi CLAUDE.md.
- * Frontend ga importuje direktno: import type { ... } from '../shared/events'
+ * This file is the single source of truth for socket events and types.
+ * The server, both screens and the bots depend on it, so change them together. See CLAUDE.md.
+ * The client imports it directly: import type { ... } from '../shared/events'
  */
 
-// ───────────────────────── Pravila igre ─────────────────────────
+// ───────────────────────── Game rules ─────────────────────────
 
 export const GAME_RULES = {
   MIN_PLAYERS: 2,
   MAX_PLAYERS: 4,
   /**
-   * Skriveni fitilj: svaka runda traje nasumično između MIN i MAX.
-   * Trajanje se NIKAD ne šalje klijentima — telefoni vide samo `heat` (koliko je krompirić vruć).
+   * Hidden fuse: each round lasts a random time between MIN and MAX.
+   * The duration is NEVER sent to clients. Phones only see `heat` (how hot the potato is).
    */
   FUSE_MIN_MS: 25_000,
   FUSE_MAX_MS: 35_000,
-  /** Približni udeli fitilja kad krompirić prelazi u heat 1, 2, 3 (svaki ± HEAT_JITTER, da faze ne otkriju vreme). */
+  /** Approximate share of the fuse at which heat becomes 1, 2, 3 (each ± HEAT_JITTER, so the stages do not reveal the time). */
   HEAT_AT: [0.4, 0.7, 0.88],
   HEAT_JITTER: 0.06,
-  /** Koliko pre eksplozije krompirić počinje da puca (`cracking`). */
+  /** How long before the explosion the potato starts to crack (`cracking`). */
   CRACK_MS: 1_000,
-  /** Rok za odgovor na pitanje; istek se računa kao pogrešan odgovor. */
+  /** Time to answer a question; running out counts as a wrong answer. */
   ANSWER_MS: 9_000,
-  /** Pogrešnih odgovora zaredom (po krompiriću) posle kojih igrač ispada. */
+  /** Wrong answers in a row (per potato) after which a player is out. */
   MAX_WRONG: 3,
-  /** Rok za bacanje posle tačnog odgovora; istek → server baca nasumičnoj validnoj meti. */
+  /** Time to throw after a correct answer; when it runs out, the server throws to a random valid target. */
   THROW_MS: 3_000,
-  /** Posle ispadanja zbog grešaka fitilj gori dalje, a krompirić posle ove pauze dobija nasumičan živ igrač. */
+  /** After a player is out for wrong answers the fuse keeps burning, and after this pause a random living player gets the potato. */
   PASS_AFTER_ELIMINATION_MS: 1_200,
-  /** Pauza između runde (animacija eksplozije) i sledeće runde. */
+  /** Pause between a round (explosion animation) and the next one. */
   BETWEEN_ROUNDS_MS: 3_000,
   MAX_NAME_LENGTH: 16,
-  /** Dužina koda kojim se ulazi u lobi. */
+  /** Length of the code used to enter a lobby. */
   LOBBY_CODE_LENGTH: 4,
-  /** Koliko lobija može da postoji istovremeno. */
+  /** How many lobbies can exist at the same time. */
   MAX_LOBBIES: 30,
-  /** Bodovi za tačan odgovor. */
+  /** Points for a correct answer. */
   POINTS_CORRECT: 10,
-  /** Dodatni bodovi za pobednika partije. */
+  /** Extra points for the winner of a game. */
   POINTS_WIN: 50,
-  /** Koliko mesta se prikazuje na rang-listi. */
+  /** How many places the leaderboard shows. */
   LEADERBOARD_SIZE: 50,
 } as const;
 
-// ───────────────────────── Modeli ─────────────────────────
+// ───────────────────────── Models ─────────────────────────
 
 export type GamePhase =
-  | 'lobby' //      čeka se da se igrači prijave i host pokrene igru
-  | 'playing' //    runda traje, fitilj gori
-  | 'exploded' //   krompirić eksplodirao, kratka pauza pre sledeće runde
-  | 'finished'; //  ostao je jedan igrač — pobednik
+  | 'lobby' //     waiting for players to join and for the host to start
+  | 'playing' //   a round is running, the fuse is burning
+  | 'exploded' //  the potato exploded, short pause before the next round
+  | 'finished'; //  one player is left: the winner
 
-/** Šta igrač koji drži krompirić trenutno radi. */
+/** What the player holding the potato is doing. */
 export type HolderStep =
-  | 'answering' // mora tačno da odgovori na pitanje (rok ANSWER_MS)
-  | 'throwing'; //  odgovorio je tačno, bira kome baca (rok THROW_MS)
+  | 'answering' // must answer a question correctly (ANSWER_MS)
+  | 'throwing'; //  answered correctly, choosing a target (THROW_MS)
 
-/** Koliko je krompirić vruć: 0 miran · 1 zagreva se · 2 vruć · 3 kritičan. */
+/** How hot the potato is: 0 calm · 1 warming up · 2 hot · 3 critical. */
 export type HeatLevel = 0 | 1 | 2 | 3;
 
-/** Zašto je igrač ispao. */
+/** Why a player is out. */
 export type EliminationReason =
-  | 'boom' //  krompirić eksplodirao dok ga je držao
-  | 'wrong'; // MAX_WRONG pogrešnih odgovora (ili isteklih rokova) zaredom
+  | 'boom' //  the potato exploded in their hands
+  | 'wrong'; // MAX_WRONG wrong answers (or timeouts) in a row
 
 export interface PublicPlayer {
   id: string;
   name: string;
-  /** false = eksplodirao/ispao */
+  /** false = out of the game */
   alive: boolean;
-  /** false = telefon trenutno nije povezan (može da se vrati) */
+  /** false = the phone is not connected right now (it can come back) */
   connected: boolean;
-  /** Bodovi osvojeni u ovoj partiji. */
+  /** Points earned in this game. */
   score: number;
 }
 
-/** Rezultat igrača na kraju partije (ulaz za rang-listu). */
+/** A player's result at the end of a game (input for the leaderboard). */
 export interface GameResult {
   name: string;
   score: number;
   won: boolean;
 }
 
-/** Red na rang-listi: zbir svih završenih partija pod tim nadimkom. */
+/** A leaderboard row: the sum of all finished games under that nickname. */
 export interface LeaderboardEntry {
   name: string;
   points: number;
@@ -92,58 +92,58 @@ export interface LeaderboardEntry {
   games: number;
 }
 
-/** Kratak pregled lobija za laptop (spisak svih lobija). */
+/** Short overview of a lobby for the laptop (list of all lobbies). */
 export interface LobbySummary {
   code: string;
   phase: GamePhase;
   players: number;
-  /** Ime pobednika u fazi 'finished', inače null. */
+  /** The winner's name in the 'finished' phase, otherwise null. */
   winner: string | null;
 }
 
-/** Stanje partije zajedno sa kodom lobija kome pripada. */
+/** Game state together with the code of the lobby it belongs to. */
 export type LobbyState = PublicGameState & { code: string };
 
-/** Stanje partije u jednom lobiju. Šalje se tom lobiju posle svake promene. */
+/** State of the game in one lobby. Sent to that lobby after every change. */
 export interface PublicGameState {
   phase: GamePhase;
   players: PublicPlayer[];
-  /** Redni broj runde, počinje od 1 (0 u lobiju). */
+  /** Round number, starting from 1 (0 in the lobby). */
   round: number;
-  /** Ko drži krompirić (null van runde i kratko posle ispadanja zbog grešaka). */
+  /** Who holds the potato (null outside a round and briefly after someone is out for wrong answers). */
   holderId: string | null;
   holderStep: HolderStep | null;
-  /** Od koga je holder dobio krompirić (null na početku runde) — samo informativno, npr. za animaciju. */
+  /** Who the holder got the potato from (null at the start of a round). Informative only, e.g. for animation. */
   previousHolderId: string | null;
   /**
-   * Kome holder SME da baci (računa server — frontend samo prikazuje, ostale posivi).
-   * Prazno van koraka 'throwing'. Pravila: živ, nije holder, povezan (sme i nazad onome od koga je dobio).
+   * Who the holder MAY throw to (computed by the server; the client only displays it and greys out the rest).
+   * Empty outside the 'throwing' step. Rules: alive, not the holder, connected (throwing back is allowed).
    */
   validTargets: string[];
-  /** Koliko je krompirić vruć (0 van runde). Umesto tajmera — vreme do eksplozije se ne šalje. */
+  /** How hot the potato is (0 outside a round). Used instead of a timer: the time left is never sent. */
   heat: HeatLevel;
-  /** true poslednjih CRACK_MS pre eksplozije: krompirić puca. */
+  /** true for the last CRACK_MS before the explosion: the potato is cracking. */
   cracking: boolean;
-  /** Kraj roka za trenutni korak holdera (odgovor ili bacanje) kao epoch ms (server vreme); null ako nema roka. */
+  /** Deadline of the holder's current step (answer or throw) as epoch ms in server time; null if there is none. */
   stepEndsAt: number | null;
-  /** Ukupno trajanje tog roka (ANSWER_MS ili THROW_MS) — za tanku traku na telefonu. */
+  /** Total length of that step (ANSWER_MS or THROW_MS), for the thin bar on the phone. */
   stepMs: number | null;
-  /** Koliko je pogrešnih odgovora holder napravio sa ovim krompirićem (0 … MAX_WRONG-1). */
+  /** How many wrong answers the holder has given with this potato (0 … MAX_WRONG-1). */
   wrongStreak: number;
-  /** Server vreme u trenutku slanja — klijent koristi za korekciju sata (za stepEndsAt). */
+  /** Server time when this was sent; the client uses it to correct its clock (for stepEndsAt). */
   serverNow: number;
-  /** Popunjeno samo u fazi 'finished'. */
+  /** Set only in the 'finished' phase. */
   winner: Winner | null;
 }
 
 export interface Winner {
   playerId: string;
   name: string;
-  /** Kratak kod (npr. "K7Q2") koji se prikazuje i na telefonu i na laptopu — za proveru na štandu. */
+  /** Short code (e.g. "K7Q2") shown on both the phone and the laptop, so the staff can check the winner. */
   winCode: string;
 }
 
-/** Pitanje kako ga vidi telefon — BEZ tačnog odgovora. */
+/** A question as the phone sees it, WITHOUT the correct answer. */
 export interface QuestionDTO {
   id: string;
   ide: string;
@@ -151,12 +151,12 @@ export interface QuestionDTO {
   choices: string[];
 }
 
-// ───────────────────────── Konekcija ─────────────────────────
+// ───────────────────────── Connection ─────────────────────────
 
 /**
- * Šalje se u socket.io handshake-u:
+ * Sent in the socket.io handshake:
  *   io(url, { auth: { role: 'host', hostKey } })
- *   io(url, { auth: { role: 'player', token } })   // token iz localStorage, ako postoji
+ *   io(url, { auth: { role: 'player', token } })   // token from localStorage, if there is one
  */
 export type HandshakeAuth =
   | { role: 'host'; hostKey: string }
@@ -181,55 +181,57 @@ export type Ack<T = object> =
   | ({ ok: true } & T)
   | { ok: false; error: ErrorCode };
 
-// ───────────────────────── Događaji ─────────────────────────
+// ───────────────────────── Events ─────────────────────────
 
 export interface ClientToServerEvents {
-  // ── telefon ──
-  /** Ulazak u lobi pomoću koda. Ako je token iz handshake-a važeći, igrač se vraća u igru i ovo nije potrebno. */
+  // ── phone ──
+  /** Enters a lobby by code. Not needed when the handshake token is valid: the player is put back into the game. */
   'player:join': (
     payload: { code: string; name: string },
     ack: (res: Ack<{ playerId: string; token: string }>) => void,
   ) => void;
-  /** Odgovor na trenutno pitanje (choice = indeks u choices). */
+  /** Answers the current question (choice = index in choices). */
   'player:answer': (
     payload: { questionId: string; choice: number },
     ack: (res: Ack<{ correct: boolean }>) => void,
   ) => void;
-  /** Bacanje krompirića posle tačnog odgovora. */
+  /** Throws the potato after a correct answer. */
   'player:throw': (payload: { targetId: string }, ack: (res: Ack) => void) => void;
-  /** Izlazak iz lobija; dozvoljen pre početka i posle kraja partije. */
+  /** Leaves the lobby; allowed before the start and after the end of a game. */
   'player:leave': (ack: (res: Ack) => void) => void;
 
-  // ── laptop (samo role: 'host') ──
-  /** Pravi nov prazan lobi i vraća njegov kod. */
+  // ── laptop (role 'host' only) ──
+  /** Creates a new empty lobby and returns its code. */
   'host:create': (ack: (res: Ack<{ code: string }>) => void) => void;
-  /** Laptop prati samo jedan lobi odjednom: od sada dobija događaje tog lobija. */
+  /** The laptop watches one lobby at a time: from now on it receives that lobby's events. */
   'host:watch': (payload: { code: string }, ack: (res: Ack) => void) => void;
-  /** Zatvara lobi i izbacuje sve iz njega. */
+  /** Closes a lobby and removes everyone in it. */
   'host:close': (payload: { code: string }, ack: (res: Ack) => void) => void;
+  /** Deletes all results from the leaderboard, including stored ones. */
+  'host:clear-leaderboard': (ack: (res: Ack) => void) => void;
   'host:start': (payload: { code: string }, ack: (res: Ack) => void) => void;
-  /** Prazni lobi za novu partiju; kod ostaje isti. */
+  /** Empties a lobby for a new game; the code stays the same. */
   'host:reset': (payload: { code: string }, ack: (res: Ack) => void) => void;
-  /** Izbacuje igrača iz lobija (npr. neprimereno ime). */
+  /** Removes a player from a lobby (e.g. an inappropriate name). */
   'host:kick': (payload: { code: string; playerId: string }, ack: (res: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
-  /** Svima, pri povezivanju i posle svake završene partije. */
+  /** To everyone, on connection and whenever the leaderboard changes. */
   leaderboard: (entries: LeaderboardEntry[]) => void;
-  /** Samo laptopu: spisak svih lobija, pri povezivanju i posle svake promene. */
+  /** To the laptop only: all lobbies, on connection and after every change. */
   'host:lobbies': (lobbies: LobbySummary[]) => void;
-  // Događaji 'game:*' stižu samo igračima tog lobija i laptopu koji ga prati.
-  /** Posle svake promene stanja. */
+  // 'game:*' events reach only the players of that lobby and the laptop watching it.
+  /** After every state change. */
   'game:state': (state: LobbyState) => void;
-  /** Samo igraču koji drži krompirić: novo pitanje (na početku držanja, posle pogrešnog odgovora i posle isteka roka). */
+  /** Only to the player holding the potato: a new question (on receiving it, after a wrong answer and after a timeout). */
   'player:question': (question: QuestionDTO) => void;
-  /** Samo holderu: promašio je (pogrešan odgovor ili istekao rok od ANSWER_MS). */
+  /** Only to the holder: a miss (wrong answer, or ANSWER_MS ran out). */
   'player:missed': (payload: { reason: 'wrong' | 'timeout'; wrongStreak: number }) => void;
-  /** Svima: igrač je ispao — krompirić eksplodirao kod njega ('boom') ili je pogrešio MAX_WRONG puta ('wrong'). */
+  /** A player is out: the potato exploded in their hands ('boom') or they missed MAX_WRONG times ('wrong'). */
   'game:eliminated': (payload: { playerId: string; round: number; reason: EliminationReason }) => void;
-  /** Svima: krompirić bačen (za animaciju). auto = holder nije bacio za THROW_MS pa je server bacio nasumično. */
+  /** The potato was thrown (for animation). auto = the holder did not throw within THROW_MS, so the server picked a random target. */
   'game:thrown': (payload: { fromId: string; toId: string; auto: boolean }) => void;
-  /** Igrač više nije u lobiju (izbačen, lobi ispražnjen ili zatvoren, token ne važi) — telefon briše token i vraća se na prijavu. */
+  /** The player is no longer in the lobby (removed, lobby emptied or closed, invalid token). The phone deletes its token and shows the join screen. */
   'player:removed': () => void;
 }

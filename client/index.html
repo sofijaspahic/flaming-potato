@@ -12,14 +12,14 @@
 <body data-heat="0">
   <div id="heat"></div>
 
-  <!-- Ceo ekran 844×390 (kao u Figmi), skaliran da stane na telefon -->
+  <!-- The whole 844×390 screen (as in Figma), scaled to fit the phone -->
   <main id="stage" data-screen="join">
-    <!-- 1. Prijava -->
+    <!-- 1. Join -->
     <section id="screen-join" class="screen active">
       <div class="potato" id="join-potato"></div>
       <h1 class="title grad-text">Flaming<br>Potato</h1>
       <p class="tagline abs">// answer fast · pass it on · don't get burned</p>
-      <p class="join-note abs">Enter the lobby code from the big screen.</p>
+      <p id="join-note" class="join-note abs">Enter the lobby code from the big screen.</p>
       <form id="join-form" autocomplete="off">
         <div class="fields">
           <label class="field field-code">
@@ -37,7 +37,7 @@
       <button type="button" class="btn-line abs" id="join-board">Leaderboard</button>
     </section>
 
-    <!-- 2. Lobi -->
+    <!-- 2. Lobby -->
     <section id="screen-lobby" class="screen">
       <div class="potato" id="lobby-potato"></div>
       <h2 class="big-title grad-text abs" id="lobby-title">You're in!</h2>
@@ -48,7 +48,7 @@
       <ul id="lobby-list" class="players"></ul>
     </section>
 
-    <!-- 3. Držiš krompir: pitanje -->
+    <!-- 3. You hold the potato: question -->
     <section id="screen-question" class="screen">
       <div class="qbox gborder abs" id="qbox">
         <span class="dots"><i></i><i></i><i></i></span>
@@ -63,7 +63,7 @@
       <p class="qhint abs" id="q-hint"></p>
     </section>
 
-    <!-- 4. Bacanje: prevuci krompir -->
+    <!-- 4. Throw: drag the potato -->
     <section id="screen-throw" class="screen">
       <svg id="arc" viewBox="0 0 844 390" aria-hidden="true">
         <path d="M122 340A300 250 0 0 1 722 340" class="arc-guide"/>
@@ -79,7 +79,7 @@
       <p class="release abs">flick to throw</p>
     </section>
 
-    <!-- 5. Neko drugi drži krompir -->
+    <!-- 5. Someone else holds the potato -->
     <section id="screen-watch" class="screen">
       <div class="potato" id="watch-potato"></div>
       <p class="label abs watch-label">The flame is with</p>
@@ -88,7 +88,7 @@
       <ul id="alive-list" class="players"></ul>
     </section>
 
-    <!-- 6. Ispao si -->
+    <!-- 6. You are out -->
     <section id="screen-out" class="screen">
       <div class="shadow abs"></div>
       <div class="potato" data-static="burned" id="out-potato"></div>
@@ -101,7 +101,7 @@
       </div>
     </section>
 
-    <!-- 7. Kraj igre -->
+    <!-- 7. Game over -->
     <section id="screen-over" class="screen">
       <div class="confetti" id="confetti"></div>
       <div class="wglow abs"></div>
@@ -122,7 +122,7 @@
       </div>
     </section>
 
-    <!-- 8. Rang-lista -->
+    <!-- 8. Leaderboard -->
     <section id="screen-board" class="screen">
       <h2 class="board-title grad-text abs">Leaderboard</h2>
       <button type="button" class="btn-line abs" id="board-back">Back</button>

@@ -1,4 +1,4 @@
-/* Zajednički stil telefona i laptopa: JetBrains tema, krompir i njegove faze, eksplozija, poruke. */
+/* Styles shared by the phone and the laptop: JetBrains theme, the potato and its stages, explosion, messages. */
 :root {
   --bg: #19191c;
   --card: #222227;
@@ -31,7 +31,7 @@ html, body { margin: 0; color: var(--text); font-family: var(--sans); }
   font: 800 13px var(--mono); color: #fff;
 }
 
-/* ---------- Tanka traka za rok ---------- */
+/* ---------- Thin deadline bar ---------- */
 .move-bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .move-bar i { display: block; height: 100%; width: 100%; border-radius: inherit; transform-origin: left center; background: var(--grad); transform: scaleX(0); }
 @keyframes drain {
@@ -40,10 +40,10 @@ html, body { margin: 0; color: var(--text); font-family: var(--sans); }
   100% { transform: scaleX(0); filter: saturate(2) brightness(1.3); }
 }
 
-/* ================= KROMPIR ================= */
-/* Faze vrućine (body[data-heat] iz stanja servera): nikad ne pokazuju vreme, samo osećaj da je sve bliže kraju.
-   0 miran, ljubičast · 1 zagreva se, narandžast · 2 vruć, roze, znoji se i dimi
-   3 kritičan: pukotine, varnice, jako se trese · .cracking: poslednji trenutak, belo usijanje */
+/* ================= POTATO ================= */
+/* Heat stages (body[data-heat] from the server state): they never show the time, only that the end is getting closer.
+   0 calm, purple · 1 warming up, orange · 2 hot, pink, sweating and smoking
+   3 critical: cracks, sparks, shaking hard · .cracking: the last moment, white hot */
 .potato { aspect-ratio: 120 / 150; }
 .potato[data-static] { aspect-ratio: 120 / 126; }
 .potato svg { width: 100%; height: 100%; overflow: visible; display: block; }
@@ -96,20 +96,20 @@ body[data-heat="2"] .p-air path, body[data-heat="3"] .p-air path { stroke: #fc80
 .p-sparks path:nth-child(even) { animation-delay: -.17s; }
 @keyframes spark { 50% { opacity: .1; } }
 
-/* Heat 0: miran */
+/* Heat 0: calm */
 .p-body { animation: bob 2.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(2deg); } }
-/* Heat 1: zagreva se */
+/* Heat 1: warming up */
 body[data-heat="1"] .p-body { animation: wobble 1.1s ease-in-out infinite; }
 body[data-heat="1"] .p-flame { transform: scale(1.15); }
 body[data-heat="1"] .p-glow { opacity: .45; fill: #fc801d; }
-/* Heat 2: vruć */
+/* Heat 2: hot */
 body[data-heat="2"] .p-body { animation: shake .32s infinite; }
 body[data-heat="2"] .p-flame { transform: scale(1.5); }
 body[data-heat="2"] .p-glow { opacity: .7; fill: #ff318c; }
 body[data-heat="2"] .p-sweat { opacity: 1; }
 body[data-heat="2"] .p-smoke { opacity: .6; }
-/* Heat 3: kritično */
+/* Heat 3: critical */
 body[data-heat="3"] .p-body { animation: shake-hard .12s infinite; }
 body[data-heat="3"] .p-flame { transform: scale(1.8); }
 body[data-heat="3"] .p-glow { opacity: 1; fill: #ff318c; }
@@ -123,7 +123,7 @@ body[data-heat="3"] .p-mouth-o { opacity: 1; }
 @keyframes shake { 0%,100% { transform: translate(0,0) rotate(0); } 25% { transform: translate(-4px,1px) rotate(-7deg); } 75% { transform: translate(4px,-1px) rotate(7deg); } }
 @keyframes shake-hard { 0% { transform: translate(-5px,2px) rotate(-10deg) scale(1.03); } 50% { transform: translate(5px,-3px) rotate(10deg) scale(1.07); } 100% { transform: translate(-3px,3px) rotate(-6deg) scale(1.03); } }
 
-/* Poslednji trenutak: puca */
+/* Last moment: cracking */
 body.cracking .p-body { animation: crack 1s ease-in forwards !important; }
 body.cracking .p-cracks { opacity: 1; }
 body.cracking .p-cracks path { animation: draw .7s ease-out forwards; }
@@ -133,7 +133,7 @@ body.cracking .p-sparks, body.cracking .p-smoke { opacity: 1; }
 @keyframes crack { 0% { transform: scale(1) rotate(0); } 25% { transform: scale(1.1) rotate(-12deg); } 50% { transform: scale(1.18) rotate(12deg); } 75% { transform: scale(1.3) rotate(-14deg); } 100% { transform: scale(1.5) rotate(0); } }
 @keyframes draw { from { stroke-dashoffset: 80; } to { stroke-dashoffset: 0; } }
 
-/* ---------- Poruka ---------- */
+/* ---------- Message ---------- */
 #toast {
   position: fixed; left: 50%; bottom: 24px; z-index: 11; transform: translate(-50%, 20px);
   background: var(--card); border: 1px solid var(--pink); color: #fff; border-radius: 12px;
@@ -142,7 +142,7 @@ body.cracking .p-sparks, body.cracking .p-smoke { opacity: 1; }
 }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
-/* ---------- Eksplozija ---------- */
+/* ---------- Explosion ---------- */
 #boom { position: fixed; inset: 0; z-index: 10; display: none; overflow: hidden; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 #boom.on { display: flex; }
 #boom .flash { position: absolute; inset: 0; background: radial-gradient(circle, #fff 0%, #ffd27a 25%, #fc801d 45%, #ff318c 62%, #6b57ff99 75%, transparent 85%); animation: flash .75s ease-out forwards; }
@@ -173,7 +173,7 @@ body.cracking .p-sparks, body.cracking .p-smoke { opacity: 1; }
   body[data-heat] .p-body { animation-duration: 2.4s !important; }
 }
 
-/* ---------- Rang-lista ---------- */
+/* ---------- Leaderboard ---------- */
 .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; align-content: start; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .board li { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font: 600 15px var(--sans); }
 .board li.me { border: 1.5px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--grad) border-box; }

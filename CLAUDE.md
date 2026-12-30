@@ -1,110 +1,118 @@
-# Flaming Potato — JetBrains IDE kviz
+# Flaming Potato
 
-Igra za štand: igrači se telefonom povezuju na sesiju koja se prikazuje na centralnom laptopu.
-Ko drži krompirić mora tačno da odgovori na pitanje o JetBrains IDE-u da bi ga bacio dalje.
-Kad fitilj izgori, ko ga drži — ispada. Poslednji preostali dobija nagradu.
+A multiplayer hot potato quiz about JetBrains IDEs. A host runs games from a laptop, and players join from their phones.
+Whoever holds the potato must answer a question correctly to throw it on.
+When the fuse burns out, the player holding it is out. The last one left wins.
 
-## Pravila (dogovoreno — ne menjati bez dogovora tima)
+## Game rules
 
-- **2–4 igrača po lobiju**, najviše `MAX_LOBBIES` lobija istovremeno, sve u memoriji (nema baze).
-- **Lobiji:** jedan voditelj ih pravi na laptopu (`host:create`); igrač skenira QR (vodi na `/`), pa kuca kod lobija i nadimak.
-  Laptop prati jedan lobi (`host:watch`), a ostali igraju dalje. `host:reset` prazni lobi i čuva kod, `host:close` ga briše.
-- **Bodovi:** `POINTS_CORRECT` za tačan odgovor, `POINTS_WIN` za pobedu. Samo završene partije ulaze na rang-listu
-  (`server/src/leaderboard.ts`), koja sabira po nadimku i briše se kad se server ugasi.
-- **Skriveni fitilj:** runda traje nasumično **25–35 s** i to trajanje se **nikad ne šalje** telefonima.
-  Umesto tajmera, krompirić pokazuje koliko je vruć: `heat` 0–3 (pragovi ~40/70/88 % fitilja, ±6 %), a poslednju sekundu `cracking`.
-  Kad fitilj izgori, holder ispada (`game:eliminated`, reason `boom`).
-- Na početku runde krompirić dobija **nasumičan** živ igrač.
-- Pitanje ima **4 ponuđena odgovora**, rok za odgovor je **9 s** (istek = pogrešan odgovor).
-  Pogrešan odgovor → **odmah novo, drugačije pitanje** (fitilj gori dalje); pitanja se u partiji ne ponavljaju dok ima novih.
-- **3 greške zaredom** (sa istim krompirićem) → igrač ispada (reason `wrong`). Tačan odgovor i svaki novi krompirić resetuju brojač.
-  Fitilj gori dalje, a krompirić posle 1,2 s dobija nasumičan živ igrač.
-- Posle tačnog odgovora holder ima **3 s da baci — bilo kome živom**, uključujući i onoga od koga je dobio.
-  Ako ne baci, server baca nasumičnoj validnoj meti (`game:thrown` sa `auto: true`).
-- Na telefonu se baca **zamahom prsta** (swipe/fling) ka igraču, ne klikom; rokovi su tanke trake, ne brojevi.
-- **Ne sme se baciti igraču koji nije povezan.** Holder nikad ne sme ostati bez mete: ako niko drugi nije povezan — sme bilo kome živom.
-- Server računa dozvoljene mete i šalje ih u `game:state` kao `validTargets` — frontend ih samo prikazuje, ostale posivi.
-- Prekid veze: igrač se vraća preko tokena (localStorage). Fitilj i rokovi za to vreme teku (holder bez veze posle 2 isteka roka ispada).
-- **Lobi:** igrač koji je bez veze duže od 20 s gubi mesto (dobija `player:removed`). Na startu se izbacuju svi koji nisu povezani.
-- Pobednik: kratak `winCode` se prikazuje i na telefonu i na laptopu — osoba na štandu upoređuje.
+The numbers live in `GAME_RULES` (`shared/events.ts`). If you change a rule, update this section and the README too.
 
-## Tim i vlasništvo foldera
+- **2–4 players per lobby**, at most `MAX_LOBBIES` lobbies at the same time. Lobbies and games are kept in memory.
+- **Lobbies:** the host creates them on the laptop (`host:create`). The QR code of a lobby opens `/?code=ABCD`, so the player only types
+  a nickname. The QR code on the home screen opens `/`, where the code is typed by hand.
+  The laptop watches one lobby (`host:watch`) while the others keep playing. `host:reset` empties a lobby and keeps its code, `host:close` deletes it.
+- **Hidden fuse:** a round lasts a random **25–35 s**, and that duration is **never sent** to clients.
+  Instead of a timer, the potato shows how hot it is: `heat` 0–3 (thresholds at about 40/70/88% of the fuse, ±6%), and `cracking` for the last second.
+  When the fuse burns out, the holder is out (`game:eliminated`, reason `boom`).
+- At the start of a round a **random** living player gets the potato.
+- A question has **4 choices** and a **9 s** deadline (a timeout is a wrong answer).
+  A wrong answer → **a new, different question right away** (the fuse keeps burning). Questions are not repeated in a game while new ones are left.
+- **3 misses in a row** (with the same potato) → the player is out (reason `wrong`). A correct answer and every new potato reset the counter.
+  The fuse keeps burning, and after 1.2 s a random living player gets the potato.
+- After a correct answer the holder has **3 s to throw to any living player**, including the one it came from.
+  If they do not throw, the server throws to a random valid target (`game:thrown` with `auto: true`).
+- On the phone the potato is thrown with a **flick** toward a player, not a tap. Deadlines are thin bars, not numbers.
+- **The potato cannot be thrown to a disconnected player.** The holder must never be left without a target: if nobody else is connected, any living player is allowed.
+- The server computes the allowed targets and sends them as `validTargets`. The client only displays them.
+- Lost connection: a player comes back with a token (localStorage). The fuse and the deadlines keep running.
+- **In the lobby,** a player who is disconnected for more than 20 s loses their place. Players who are disconnected at the start are removed.
+- **Points:** `POINTS_CORRECT` for a correct answer, `POINTS_WIN` for winning. Only finished games count toward the leaderboard.
+- Winner: a short `winCode` is shown on both the phone and the laptop, so the host can compare them.
 
-| Ko | Folder | Šta |
-|---|---|---|
-| #1 Backend | `server/` | Node + TypeScript + Socket.IO, logika igre (`server/src/game/Game.ts`), testovi |
-| #2 Frontend | `client/` | Ekran laptopa (`/host`) i telefona (`/`), animacije, zvuk |
-| #3 Sadržaj/QA | `content/` | `questions.json`, provera tačnosti, balans, testiranje na telefonima |
-| **Svi zajedno** | `shared/events.ts` | **Ugovor** — menja se samo uz dogovor sva tri |
+## Structure
 
-Ne menjaj tuđe foldere — otvori issue ili javi vlasniku.
+| Folder | Contents |
+|---|---|
+| `server/` | Node + TypeScript + Socket.IO: game logic, lobbies, leaderboard, tests |
+| `client/` | Laptop screen (`/host`) and phone screen (`/`), animations, sound. See `client/README.md` |
+| `content/` | `questions.json` |
+| `shared/events.ts` | The **contract**: socket events and types used by the server, the client and the bots |
+| `scripts/` | Bots for testing |
 
-## Ugovor (shared/events.ts)
+## Contract (shared/events.ts)
 
-Jedini izvor istine za socket događaje i tipove. Frontend ga importuje direktno.
+The single source of truth for socket events and types. The client imports it directly.
 
-- Konekcija: `io(url, { auth: { role: 'host', hostKey } })` ili `{ role: 'player', token }`.
-- Server **šalje celo stanje** (`game:state`) posle svake promene — klijent samo prikazuje, ne računa logiku.
-- Tačan odgovor **nikad** ne ide klijentu (`QuestionDTO` nema `answer`).
-- Rok za trenutni korak holdera: `stepEndsAt` + `stepMs` + `serverNow` (korekcija razlike satova telefona i servera).
-  Kraj fitilja se ne šalje — samo `heat` i `cracking`.
-- Sve akcije klijenta vraćaju `Ack`: `{ ok: true, ... }` ili `{ ok: false, error: ErrorCode }`.
+- Connection: `io(url, { auth: { role: 'host', hostKey } })` or `{ role: 'player', token }`.
+- The server **sends the whole state** (`game:state`) after every change. The client displays it and computes no logic.
+- `game:*` events reach only the players of that lobby and the laptop watching it.
+- The correct answer is **never** sent to a client (`QuestionDTO` has no `answer`).
+- Deadline of the holder's step: `stepEndsAt` + `stepMs` + `serverNow` (corrects the difference between the clocks).
+  The end of the fuse is not sent, only `heat` and `cracking`.
+- Every client action returns an `Ack`: `{ ok: true, ... }` or `{ ok: false, error: ErrorCode }`.
 
-## Format pitanja (content/questions.json)
+## Leaderboard
+
+- `server/src/leaderboard.ts` keeps the list in memory and adds up points by nickname (case-insensitive).
+- With `DATABASE_URL` set, `server/src/postgres-store.ts` also saves it to Postgres. The table is created automatically.
+  Saving runs in the background and is retried, so a game never waits for the database.
+- Without `DATABASE_URL` the list is cleared on restart. The host can clear it at any time (`host:clear-leaderboard`).
+
+## Question format (content/questions.json)
 
 ```json
 { "id": "q048", "ide": "CLion", "text": "Which build system comes bundled with CLion?",
   "choices": ["CMake", "Maven", "npm", "Webpack"], "answer": 0, "difficulty": 2, "source": "https://…" }
 ```
-- Tačno 4 različita odgovora, `answer` = indeks 0–3, `difficulty` 1–3, jedinstven `id`.
-- Teme: **samo JetBrains IDE-i**, pitanja i odgovori na engleskom.
-  `ide` = IDE ili tema, prikazuje se u naslovu kartice; `(Win)` = podrazumevani Windows keymap. Ne sme da oda odgovor.
-- `source` = link ka zvaničnom izvoru za tačan odgovor (ne šalje se klijentu).
-- Pitanje mora realno da se reši za **9 s** (rok za odgovor) — kratak tekst, bez dugog koda.
-- Kod u tekstu piši između backtickova — telefon ga prikazuje kao kod (monospace, narandžasto).
-- **Odgovori se NE mešaju u igri** — prikazuju se redom iz fajla. Tačan odgovor ravnomerno raspoređuj na pozicije 0–3.
-- **Svaki odgovor proveriti u zvaničnoj dokumentaciji** (jezika ili JetBrains-a).
-- `npm test` proverava format — pokreni ga posle svake izmene.
+- Exactly 4 different choices, `answer` = index 0–3, `difficulty` 1–3, unique `id`.
+- Topic: **JetBrains IDEs only**, in English.
+- `ide` = the IDE or topic shown on the card. `(Win)` = default Windows keymap. It must not give away the answer.
+- `source` = link to the official page that confirms the answer (not sent to clients).
+- A question must be answerable in **9 s**: short text, no long code.
+- Code goes between backticks; the phone shows it in monospace.
+- **Choices are NOT shuffled in the game.** Spread the correct answers evenly over positions 0–3.
+- **Check every answer in the official JetBrains documentation.**
+- `npm test` checks the format. Run it after every change.
 
-## Komande
+## Commands
 
 ```bash
 npm install
-cp .env.example .env     # postavi HOST_KEY
-npm run dev              # server na http://localhost:3000 (auto-restart)
-npm run dev:client       # Vite na http://localhost:5173 (telefon /, laptop /host.html?key=...), socket ide na :3000
-npm test                 # testovi (vitest)
-npm run typecheck        # server + client
-npm run build && npm start   # produkcija (Render): server + client/dist
+cp .env.example .env         # set HOST_KEY
+npm run dev                  # server on http://localhost:3000 (restarts on changes)
+npm run dev:client           # Vite on http://localhost:5173 (phone /, laptop /host.html?key=...), socket goes to :3000
+npm test                     # tests (vitest)
+npm run typecheck            # server + client
+npm run build && npm start   # production: server + client/dist
 ```
 
-## Botovi (samo za testiranje)
+## Bots (testing only)
 
-`scripts/bots.ts` — lažni telefoni koji se povezuju kao pravi igrači, odgovaraju (ponekad pogrešno) i bacaju krompirić.
-Nisu deo servera; na događaju se ne pokreću.
+`scripts/bots.ts` are fake phones that connect like real players, answer (sometimes wrong) and throw the potato.
+Their results are recorded on the leaderboard, so do not point them at a server with real results.
 
 ```bash
-npm run bots -- --code ABCD                     # 3 bota u lobi ABCD na localhost:3000
-npm run bots -- --code ABCD --count 2                       # 2 bota, ti si treći sa telefona
+npm run bots -- --code ABCD                     # 3 bots join lobby ABCD on localhost:3000
+npm run bots -- --code ABCD --count 2           # 2 bots, you are the third on your phone
 npm run bots -- --code ABCD --url https://YOUR-APP.onrender.com
-npm run bots -- --start --key <HOST_KEY>        # botovi sami prave lobi i pokreću partiju
-npm run bots -- --start --loop --key <HOST_KEY> # partija za partijom (za rad na ekranu laptopa)
-npm run bots -- --code ABCD --speed 2 --accuracy 0.5        # brži / lošiji botovi
+npm run bots -- --start --key <HOST_KEY>        # bots create a lobby and start the game
+npm run bots -- --start --loop --key <HOST_KEY> # game after game (for working on the laptop screen)
+npm run bots -- --code ABCD --speed 2 --accuracy 0.5   # faster / worse bots
 ```
-Posle `host:reset` botovi se sami vraćaju u lobi.
+After `host:reset` the bots join the lobby again on their own.
 
-## Deploy (Render)
+## Deployment (Render)
 
-`render.yaml` — jedan web servis, region Frankfurt. `HOST_KEY` se unosi u dashboard-u.
-Server servira i frontend iz `client/dist` (`/` = telefon, `/host` = laptop → `host.html`).
-`npm run build` gradi i server i frontend (Vite → `client/dist`), pa postojeći `buildCommand` pokriva oba.
-Besplatan plan se uspava posle ~15 min neaktivnosti — na dan događaja preći na plaćeni.
+`render.yaml` describes one web service in the Frankfurt region. `HOST_KEY` and the optional `DATABASE_URL` are set in the dashboard.
+The server also serves the client from `client/dist` (`/` = phone, `/host` = laptop → `host.html`).
+The free plan goes to sleep after about 15 minutes without visitors. Lobbies are then lost; the leaderboard is kept if there is a database.
 
-## Konvencije
+## Conventions
 
-- TypeScript strict, ESM (`import ... from './x.js'` — sa `.js` ekstenzijom).
-- `Game.ts` je čista logika bez socket.io; vreme (`Clock`) i nasumičnost (`random`) se ubacuju — testovi koriste lažni sat.
-- Server se sklapa u `server/src/app.ts` (`createGameServer`), a `index.ts` ga samo pokreće — tako testovi podižu pravi server.
-- Socket handleri su u `app.ts`, omotani u `safe()` — greška ne sme da obori server usred partije.
-- Testovi: `game.test.ts` (logika, lažni sat) i `socket.test.ts` (pravi server + socket.io klijenti).
-- Commit poruke i komentari na srpskom su u redu.
+- Strict TypeScript, ESM (`import ... from './x.js'`, with the `.js` extension).
+- `Game.ts` is pure logic without socket.io. Time (`Clock`) and randomness (`random`) are injected, so tests use a fake clock.
+- The server is assembled in `server/src/app.ts` (`createGameServer`) and only started in `index.ts`, so tests can run a real server.
+- Socket handlers are wrapped in `safe()`: an error must not crash the server in the middle of a game.
+- Tests: `game.test.ts` (logic, fake clock), `socket.test.ts` (real server + socket.io clients), `leaderboard.test.ts`, `questions.test.ts`.
+- Comments, docs and commit messages are in English.
